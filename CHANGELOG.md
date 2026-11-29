@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The API image apt snapshot stamp moved from `20261113T203523Z` to `20261128T000000Z` and the runtime stage now pins `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3` and `libkrb5support0` at `1.21.3-5+deb13u2` and `libgpgme11t64` and `libgpgmepp6t64` at `1.24.2-3+deb13u1`, clearing the 56 HIGH MIT krb5 findings and the 2 gpgme findings (CVE-2026-129975) on the image gate; the fourteen now-obsolete krb5 rows are retired from `.trivy-unfixed-dispositions.json`.
+- The two OpenSSL QUIC HIGH findings with no Debian trixie fix, CVE-2026-107494 and CVE-2026-124709, are dispositioned as not affected (the vulnerable QUIC code is in no execute path of the image, which runs no QUIC endpoint), disclosed in `docs/security/known-unfixed-advisories-0.14.0.md` with review expiry 2027-03-19.
+
 ### Changed
 
 - The production image's runtime apt now resolves from one fixed Debian snapshot: a single `ARG APT_SNAPSHOT=20261113T203523Z` above the first `FROM` in `Dockerfile` drives a rewrite of the runtime stage's apt sources to `snapshot.debian.org/archive/debian/` and `/archive/debian-security/` for `trixie`, `trixie-updates` and `trixie-security` (waiving only the archives' short `Valid-Until` expiry, the precedent set by the xdg snapshot in `runtime-security/xdg/prepare-client.sh`; signed `InRelease` files are still verified against the archive keyring), `docker/debian-backports/build-backport.sh` honors the same stamp from the environment for its `apt-get update` and `build-dep` path, and the bounded `apt-get upgrade` is kept because against the pinned archive it deterministically converges an older base image onto the snapshot's package set. The stamp was chosen as the newest archive first-entry date among the package versions the runtime installs now (driven by `libpq5` 17.12-0+deb13u1) and verified by running `apt-get -s install` of all 69 explicitly installed runtime packages at their exact current versions inside the pinned base image on both `linux/amd64` and `linux/arm64` with exit 0 and unchanged versions; the refresh procedure is documented inline above the `ARG` and in `docs/DEPENDENCIES.md` ([#958](https://github.com/Aelira-AI/aelira-core/issues/958)).

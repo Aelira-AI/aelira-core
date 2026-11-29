@@ -25,7 +25,7 @@
 #      architectures, and require the Get lines to come from
 #      snapshot.debian.org with the same versions.
 # See docs/DEPENDENCIES.md ("apt snapshot pinning").
-ARG APT_SNAPSHOT=20261113T203523Z
+ARG APT_SNAPSHOT=20261128T000000Z
 
 # CI passes its cache of pinned build inputs as this named context
 # (--build-context build-inputs=DIR). Without it the stage is empty and each
@@ -226,9 +226,11 @@ FROM python-expat-base AS runtime
 # Runtime apt resolves from one fixed Debian snapshot, the stamp declared by
 # the global ARG APT_SNAPSHOT at the top of this file. Every package version
 # this stage installs stays installable byte-for-byte at that stamp, so the
-# image can be rebuilt from the same inputs years later, and the six existing
-# version pins (libdav1d7, libmp3lame0, libvorbis0a, libvorbisenc2, libogg0
-# and libexpat1) can no longer be silently invalidated by a mirror refresh.
+# image can be rebuilt from the same inputs years later, and the twelve existing
+# version pins (libdav1d7, libmp3lame0, libvorbis0a, libvorbisenc2, libogg0,
+# libexpat1, libgssapi-krb5-2, libk5crypto3, libkrb5-3, libkrb5support0,
+# libgpgme11t64 and libgpgmepp6t64) can no longer be silently
+# invalidated by a mirror refresh.
 # The base image's sources file is replaced outright; it points at live
 # mirrors and carries a commented-out older snapshot that is stale here.
 # Snapshot archives publish short Valid-Until headers, so these stanzas waive
@@ -283,6 +285,17 @@ RUN export SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" FORCE_SOURCE_DATE=1 \
     curl \
     # The Pa11y runtime's Node 26 binary links libatomic.so.1.
     libatomic1 \
+    # Transitive dependencies pinned to the Debian-fixed versions the
+    # refreshed snapshot selects: the krb5 libraries arrive through the
+    # curl/GnuTLS chain, the gpgme libraries through poppler PDF signature
+    # support. The explicit pins fail the build if the archive ever stops
+    # offering the fixed versions.
+    libgssapi-krb5-2=1.21.3-5+deb13u2 \
+    libk5crypto3=1.21.3-5+deb13u2 \
+    libkrb5-3=1.21.3-5+deb13u2 \
+    libkrb5support0=1.21.3-5+deb13u2 \
+    libgpgme11t64=1.24.2-3+deb13u1 \
+    libgpgmepp6t64=1.24.2-3+deb13u1 \
     # Playwright Chromium dependencies
     libnss3 \
     libnspr4 \
