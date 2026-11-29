@@ -14,19 +14,23 @@ case "$(uname -m):$arch" in aarch64:arm64|x86_64:amd64) ;; *) exit 1 ;; esac
 test "${AELIRA_XRENDER_HOST_ARCH:-}" = "$arch"
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C TZ=UTC
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > /provenance/base-packages.tsv
-# Binary indexes keep the base image's full component set (the X11 build
-# dependencies and toolchain resolve across main and universe), but SOURCE
-# indexes are restricted to main: the only source package this recipe
-# resolves is libxrender 1:0.9.12-1build1 (resolute/main), and a blanket
-# deb-src over every component made each update below carry the universe
-# and multiverse source indexes (~16 MB and ~2 MB compressed) that nothing
-# here reads — what pushed the pinned-snapshot update past its bound on
-# slow snapshot windows. Trim the stanzas to main, then re-add the
-# remaining components as binary-only stanzas. The guard matches the
-# amd64/ubuntu.com layout only, so the arm64 ports file (main+restricted,
-# no universe) keeps exactly today's behavior.
-sed -i -e 's/^Types: deb$/Types: deb deb-src/' -e 's/^Components: main universe restricted multiverse$/Components: main/' /etc/apt/sources.list.d/ubuntu.sources
+# Binary indexes keep the base image full component set (the X11 build
+# dependencies and toolchain resolve across main and universe), but
+# SOURCE indexes are restricted to main: the only source package this
+# recipe resolves is libxrender 1:0.9.12-1build1 (resolute/main), and a
+# blanket deb-src over every component made each update below carry the
+# universe and multiverse source indexes (~16 MB and ~2 MB compressed)
+# that nothing here reads -- what pushed the pinned-snapshot update past
+# its bound on slow snapshot windows. Trim the stanzas to main, then
+# re-add the remaining components as binary-only stanzas. The trim and
+# re-add run ONLY on the amd64 ubuntu.com layout: the arm64 ports file
+# carries the same Components string, and trimming there removed the
+# universe BINARY indexes too, which made the arm64 tool install fail
+# with the error "Package quilt has no installation candidate" in run
+# 45626985603. The ports archive is small enough that arm64 keeps the
+# stock stanza layout verbatim.
 if grep -q '^URIs: http://archive.ubuntu.com/ubuntu/$' /etc/apt/sources.list.d/ubuntu.sources; then
+  sed -i -e 's/^Types: deb$/Types: deb deb-src/' -e 's/^Components: main universe restricted multiverse$/Components: main/' /etc/apt/sources.list.d/ubuntu.sources
   cat >> /etc/apt/sources.list.d/ubuntu.sources <<'AELIRA-BINARY-REST'
 
 Types: deb

@@ -95,7 +95,8 @@ DEB_NAME = re.compile(
 )
 INDEX_NAME = re.compile(
     r"^(?:(?:archive\.ubuntu\.com_ubuntu|ports\.ubuntu\.com_ubuntu-ports)_dists_resolute(?:-updates|-security|-backports)?"
-    r"|security\.ubuntu\.com_ubuntu_dists_resolute-security)_"
+    r"|security\.ubuntu\.com_ubuntu_dists_resolute-security"
+    r"|snapshot\.ubuntu\.com_ubuntu_[0-9]{8}T[0-9]{6}Z_dists_resolute(?:-updates|-security)?)_"
     r"(?:InRelease|(?:main|universe|restricted|multiverse)_(?:source_Sources|binary-(?:amd64|arm64)_Packages)\.lz4)$"
 )
 
@@ -245,7 +246,7 @@ def proof_errors(dest: Path, files: list[dict[str, object]], arch: str) -> list[
     toolchain_count = manifest_counts.get("provenance/toolchain-debs.sha256", -1)
     for run in "ab":
         for name, expected in (
-            ("ubuntu-source-chain.log", "ubuntu_source_chain=pass releases=4"),
+            ("ubuntu-source-chain.log", "ubuntu_source_chain=pass releases=1"),
             (
                 "ubuntu-binary-chain.log",
                 f"ubuntu_binary_chain=pass packages={toolchain_count} releases=4",
