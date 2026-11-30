@@ -8,6 +8,13 @@ and test tooling, including the runtime set),
 [`cli/package.json`](../cli/package.json) (CLI). This page is the human-readable
 map; the pinned files and JavaScript lockfiles are the truth.
 
+Known unresolved limitations: none currently. Two expired
+false-positive exemptions (GHSA-6v7p-g79w-8964 for pyee, withdrawn
+upstream 2026-11-19; CVE-2025-47273 for CPython, marked not-a-security-issue
+upstream, expiry 2026-11-24) were retired once their dates passed; both
+advisories were never genuine vulnerabilities in the shipped configuration
+(offline asyncio event loop; no free-threaded interpreter in the image).
+
 ## Backend (Python)
 
 Runtime dependencies live in `requirements.txt`; the sections below explain
