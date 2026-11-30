@@ -45,6 +45,14 @@ Suites: resolute-security
 Components: restricted universe multiverse
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 AELIRA-BINARY-REST
+else
+  # arm64 keeps main's behavior: flip the stock stanzas to include
+  # sources and leave components untouched. The ports archive is small
+  # enough to carry both index kinds, and no ubuntu-ports snapshot
+  # exists (snapshot.ubuntu.com answers 401), so the pinned libxrender
+  # source below must come from live ports indexes. Removing the flip
+  # here left arm64 without any deb-src and killed source fetch.
+  sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
 fi
 
 # Turn a degraded mirror fetch into a bounded, retried failure: 20 seconds
