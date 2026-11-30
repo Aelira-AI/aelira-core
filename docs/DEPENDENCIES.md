@@ -9,11 +9,12 @@ and test tooling, including the runtime set),
 map; the pinned files and JavaScript lockfiles are the truth.
 
 Known unresolved limitations: none currently. Two expired
-false-positive exemptions (GHSA-6v7p-g79w-8964 for pyee, withdrawn
-upstream 2026-11-19; CVE-2025-47273 for CPython, marked not-a-security-issue
-upstream, expiry 2026-11-24) were retired once their dates passed; both
-advisories were never genuine vulnerabilities in the shipped configuration
-(offline asyncio event loop; no free-threaded interpreter in the image).
+false-positive exemptions (`GHSA-6v7p-g79w-8964` for `msgpack==1.1.2` and
+`CVE-2025-47273` for `setuptools==70.3.0`) were bounded entries for stale
+lower-layer attributions already disproven by the issue #160 reassessment:
+Syft 1.52.0 and the final-image gate find only `msgpack` 1.2.2 and
+`setuptools` 84.0.0. Both expired on 2026-11-30, when `.trivyignore` was
+emptied and the governance validator passes with no exemptions.
 
 ## Backend (Python)
 
