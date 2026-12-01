@@ -224,9 +224,7 @@ def placeholder_errors(
     errors: list[str] = []
     for placeholder, expected_provides in PLACEHOLDER_CONTRACTS:
         fields = [
-            provides
-            for package, _, provides in records
-            if package == placeholder
+            provides for package, _, provides in records if package == placeholder
         ]
         if not fields:
             errors.append(f"placeholder must be installed: {placeholder}")
