@@ -1087,7 +1087,7 @@ def test_trivy_inventory_ignore_contains_no_vulnerability_ids() -> None:
     )
 
 
-def test_trivy_blocking_ignore_has_exact_bounded_layer_false_positives() -> None:
+def test_trivy_blocking_ignore_is_empty_after_exemption_retirement() -> None:
     blocking_ignore = ROOT / ".trivyignore"
     tracked = subprocess.run(
         ["git", "ls-files", "--error-unmatch", blocking_ignore.name],
@@ -1104,25 +1104,13 @@ def test_trivy_blocking_ignore_has_exact_bounded_layer_false_positives() -> None
         r"(?m)^\s*((?:CVE-[0-9]{4}-[0-9]{4,}|GHSA-[23456789cfghjmpqrvwx]{4}(?:-[23456789cfghjmpqrvwx]{4}){2}))\s*$",
         allowlist,
     )
-    assert vulnerability_ids == ["GHSA-6v7p-g79w-8964", "CVE-2025-47273"]
-    owners = re.findall(r"(?m)^# owner: (.+)$", allowlist)
-    assert owners == ["security-team", "security-team"]
-    assert all("@" not in owner for owner in owners)
-    assert allowlist.count("# expires: 2026-11-30") == 2
-    justifications = re.findall(r"(?m)^# justification: (.+)$", allowlist)
-    assert len(justifications) == 2
-    assert all("#160" in justification for justification in justifications)
-    assert all(
-        "trivy 0.74.0" in justification.lower()
-        and "syft 1.52.0" in justification.lower()
-        and "final-image gate" in justification.lower()
-        for justification in justifications
-    )
+    assert vulnerability_ids == []
+    assert re.findall(r"(?m)^# owner: (.+)$", allowlist) == []
+    assert not allowlist.strip()
     documentation = (ROOT / "docs" / "RELEASE_INTEGRITY.md").read_text()
-    assert "two active bounded false-positive exemptions" in documentation
+    assert "expired on 2026-11-30 and were retired" in documentation
     assert "GHSA-6v7p-g79w-8964" in documentation
     assert "CVE-2025-47273" in documentation
-    assert "2026-11-30" in documentation
     assert "issue #160" in documentation
     assert "Trivy 0.74.0" in documentation
     assert "Syft 1.52.0" in documentation
