@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Upgrade the transitive `glob` pulled in by `mocha` in the CLI to 14.0.6 via a scoped package override, resolving the denial-of-service in which attacker-influenced `ignore` patterns skipped the `braceExpandMax` cap applied to `pattern` values (CVE-2026-137196, GHSA-qxr8-q827-836c). `mocha` constrains `glob` to `^13.0.0`, so the override is scoped to `mocha` only, mirroring the earlier `minimatch` scoping; the CLI's test harness is the sole consumer of this dependency ([#232](https://github.com/Aelira-AI/aelira-core/security/dependabot/232)).
+
 ### Changed
 
 - The production image's runtime apt now resolves from one fixed Debian snapshot: a single `ARG APT_SNAPSHOT=20261113T203523Z` above the first `FROM` in `Dockerfile` drives a rewrite of the runtime stage's apt sources to `snapshot.debian.org/archive/debian/` and `/archive/debian-security/` for `trixie`, `trixie-updates` and `trixie-security` (waiving only the archives' short `Valid-Until` expiry, the precedent set by the xdg snapshot in `runtime-security/xdg/prepare-client.sh`; signed `InRelease` files are still verified against the archive keyring), `docker/debian-backports/build-backport.sh` honors the same stamp from the environment for its `apt-get update` and `build-dep` path, and the bounded `apt-get upgrade` is kept because against the pinned archive it deterministically converges an older base image onto the snapshot's package set. The stamp was chosen as the newest archive first-entry date among the package versions the runtime installs now (driven by `libpq5` 17.12-0+deb13u1) and verified by running `apt-get -s install` of all 69 explicitly installed runtime packages at their exact current versions inside the pinned base image on both `linux/amd64` and `linux/arm64` with exit 0 and unchanged versions; the refresh procedure is documented inline above the `ARG` and in `docs/DEPENDENCIES.md` ([#958](https://github.com/Aelira-AI/aelira-core/issues/958)).
