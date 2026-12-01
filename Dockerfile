@@ -379,6 +379,32 @@ RUN export SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" FORCE_SOURCE_DATE=1 \
     && dpkg-deb --root-owner-group --build /tmp/aelira-xdg-utils-absent /tmp/aelira-xdg-utils-absent.deb \
     && dpkg --install /tmp/aelira-xdg-utils-absent.deb \
     && rm -rf /tmp/aelira-xdg-utils-absent /tmp/aelira-xdg-utils-absent.deb \
+    # CVE-2026-129892 rides in through latexml -> libwww-perl ->
+    # liblwp-protocol-https-perl -> libio-socket-ssl-perl, and the pinned
+    # snapshot has no fixed version of libio-socket-ssl-perl. Nothing in the
+    # image makes an outbound TLS request from Perl: LaTeXML resolves its
+    # resources locally and no shipped code calls LWP. Purge both Perl TLS
+    # packages, then satisfy the one remaining edge -- libwww-perl depends on
+    # liblwp-protocol-https-perl -- with an empty Provides package, mirroring
+    # the xdg-utils removal above. The stand-in's name matches neither purged
+    # package, so no scanner inventories them.
+    # scripts/verify_final_os_packages.py pins both absences and the stand-in's
+    # contract at the end of this build.
+    && dpkg --purge --force-depends libio-socket-ssl-perl liblwp-protocol-https-perl \
+    && mkdir -p -m 0755 /tmp/aelira-perl-tls-absent/DEBIAN \
+    && printf '%s\n' \
+        'Package: aelira-perl-tls-absent' \
+        'Version: 1.0' \
+        'Architecture: all' \
+        'Maintainer: Aelira container image build' \
+        'Provides: liblwp-protocol-https-perl' \
+        'Description: empty stand-in for the removed liblwp-protocol-https-perl' \
+        ' Satisfies the dependency that libwww-perl declares on' \
+        ' liblwp-protocol-https-perl without shipping Perl TLS.' \
+        > /tmp/aelira-perl-tls-absent/DEBIAN/control \
+    && dpkg-deb --root-owner-group --build /tmp/aelira-perl-tls-absent /tmp/aelira-perl-tls-absent.deb \
+    && dpkg --install /tmp/aelira-perl-tls-absent.deb \
+    && rm -rf /tmp/aelira-perl-tls-absent /tmp/aelira-perl-tls-absent.deb \
     && rm -rf /var/lib/apt/lists/* /var/cache/fontconfig/* /var/log/apt/* \
     && rm -f /etc/machine-id /var/lib/dbus/machine-id \
         /var/cache/ldconfig/aux-cache /var/lib/texmf/ls-R \
