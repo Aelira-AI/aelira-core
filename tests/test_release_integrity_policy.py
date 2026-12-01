@@ -698,7 +698,6 @@ def test_api_runtime_satisfies_texlive_base_with_an_offline_placeholder() -> Non
     api = (ROOT / "Dockerfile").read_text()
     runtime = api.split("# Stage 2: Runtime", 1)[1]
     purge = "&& dpkg --purge --force-depends xdg-utils"
-    cleanup = "&& rm -rf /var/lib/apt/lists/*"
     install = "&& dpkg --install /tmp/aelira-xdg-utils-absent.deb"
     remove = "&& rm -rf /tmp/aelira-xdg-utils-absent /tmp/aelira-xdg-utils-absent.deb"
     build = "dpkg-deb --root-owner-group --build /tmp/aelira-xdg-utils-absent "
@@ -707,7 +706,7 @@ def test_api_runtime_satisfies_texlive_base_with_an_offline_placeholder() -> Non
     # neither the recipe's files nor a broken dpkg state reach a later layer.
     assert runtime.count(purge) == 1
     start = runtime.index(purge)
-    block = runtime[start : runtime.index(cleanup, start)]
+    block = runtime[start : runtime.index(remove, start) + len(remove)]
     assert block.count(build) == 1
     assert block.index(build) < block.index(install) < block.index(remove)
 
