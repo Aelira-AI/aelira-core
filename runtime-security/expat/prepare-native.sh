@@ -13,7 +13,40 @@ set -euo pipefail
 arch="$(dpkg --print-architecture)"
 test "${AELIRA_EXPAT_HOST_ARCH:-}" = "$arch"
 case "$(uname -m):$arch" in aarch64:arm64|x86_64:amd64) ;; *) exit 1 ;; esac
-sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+# Index diet for amd64 (issue #1053): binary indexes keep the base-image
+# component set (quilt and devscripts, both build inputs, ship in universe),
+# while SOURCE indexes are restricted to main -- the only source package
+# this recipe resolves is expat 2.7.4-1ubuntu0.3 (resolute-security and
+# resolute-updates pockets). A blanket deb-src over every component made
+# each update below carry the universe and multiverse source indexes
+# (~16 MB and ~2 MB compressed) that nothing here reads, which is what
+# pushed the pinned-snapshot update past its bound on slow snapshot
+# windows. Trim the stanzas to main, then re-add the remaining components
+# as binary-only stanzas. The trim and re-add run ONLY on the amd64
+# ubuntu.com layout: the arm64 ports file carries the same Components
+# string, and applying the trim there removed the universe BINARY indexes
+# as well, so the arm64 tool install died with the error "Package quilt
+# has no installation candidate" in run 45626985603. arm64 keeps the
+# stock stanza layout for binaries and gets its source from the pinned
+# stanza appended after the tool install below.
+if grep -q '^URIs: http://archive.ubuntu.com/ubuntu/$' /etc/apt/sources.list.d/ubuntu.sources; then
+  sed -i -e 's/^Types: deb$/Types: deb deb-src/' -e 's/^Components: main universe restricted multiverse$/Components: main/' /etc/apt/sources.list.d/ubuntu.sources
+  cat >> /etc/apt/sources.list.d/ubuntu.sources <<'AELIRA-BINARY-REST'
+
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu/
+Suites: resolute resolute-updates resolute-backports
+Components: restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu/
+Suites: resolute-security
+Components: restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+AELIRA-BINARY-REST
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 export LC_ALL=C
 
@@ -37,16 +70,29 @@ run_step() {
   echo "expat-prepare: $label: done"
 }
 
-# Reproducibility pin: amd64 fetches come from a timestamped snapshot of
-# the Ubuntu archive, so a mirror rotation or a pocket moving a pinned
-# version cannot kill this job. Override the stamp with
-# AELIRA_EXPAT_UBUNTU_SNAPSHOT; an explicitly empty value keeps the live
-# mirrors, which is the offline-reviewer contract. arm64 stays live
-# because snapshot.ubuntu.com serves ubuntu-ports with HTTP 401 (probed
-# 2026-11-19): no ports snapshots exist to pin yet, so only amd64 can
-# be stamped. Note the plain ${VAR-default}: an empty override must
-# stay empty rather than fall back to the default stamp.
-snapshot_stamp="${AELIRA_EXPAT_UBUNTU_SNAPSHOT-20261118T120000Z}"
+# Reproducibility pin. The Ubuntu source version below and this snapshot
+# stamp move together and must be re-pinned in the same change; the pair
+# verified on 2026-11-29 is 20261128T000000Z plus 2.7.4-1ubuntu0.3,
+# because Ubuntu superseded 2.7.4-1ubuntu0.2 in the live pockets and the
+# older snapshot no longer offers it. Evidence paths for the pair:
+# https://snapshot.ubuntu.com/ubuntu/20261128T000000Z/dists/resolute-security/main/binary-amd64/Packages
+# offers libexpat1 2.7.4-1ubuntu0.3, and the same suite's source/Sources
+# offers the expat source with exactly the hashes recorded in
+# inputs.sha256. Override the stamp with AELIRA_EXPAT_UBUNTU_SNAPSHOT; an
+# explicitly empty value keeps the live mirrors, which is the
+# offline-reviewer contract. Note the plain ${VAR-default}: an empty
+# override must stay empty rather than fall back to the default stamp.
+# arm64 has no snapshot available for its binary indexes:
+# snapshot.ubuntu.com answers ubuntu-ports with HTTP 401 (probed again
+# 2026-11-29), so arm64 keeps the live ports mirrors and the pinned
+# libexpat1 version below is what ports offers today; when Ubuntu
+# supersedes that version the install fails loudly and version and stamp
+# move together in one change. The arm64 SOURCE still comes from the
+# pinned snapshot: source packages are architecture-independent, so a
+# source-only stanza on the amd64 snapshot tree (added below, after the
+# tool install supplies the TLS bundle) serves both architectures the
+# same signed bytes.
+snapshot_stamp="${AELIRA_EXPAT_UBUNTU_SNAPSHOT-20261128T000000Z}"
 if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
   # The CA bundle baked into the pinned base image fails certificate
   # verification against snapshot.ubuntu.com. Lift trust with one round
@@ -66,16 +112,31 @@ if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
 fi
 
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > /provenance/base-packages.tsv
-run_step 'apt-get update' 300 /provenance/apt-update.log \
+run_step 'apt-get update' 900 /provenance/apt-update.log \
   apt-get "${apt_opts[@]}" update
-run_step 'install build tooling and libexpat1' 480 /provenance/tool-install.log \
-  apt-get "${apt_opts[@]}" install -y dpkg-dev quilt devscripts python3 binutils libexpat1=2.7.4-1ubuntu0.2
+# The TLS bundle package is installed here because on arm64 the
+# source-only snapshot stanza added next is an https fetch, and the arm64
+# base image has no current bundle of its own.
+run_step 'install build tooling and libexpat1' 900 /provenance/tool-install.log \
+  apt-get "${apt_opts[@]}" install -y ca-certificates dpkg-dev quilt devscripts python3 binutils libexpat1=2.7.4-1ubuntu0.3
+if [[ "$arch" = arm64 ]]; then
+  if [[ -n "$snapshot_stamp" ]]; then
+    source_uri="https://snapshot.ubuntu.com/ubuntu/${snapshot_stamp}/"
+    apt_opts+=(-o Acquire::https::CAInfo=/etc/ssl/certs/ca-certificates.crt)
+  else
+    source_uri="http://ports.ubuntu.com/ubuntu-ports/"
+  fi
+  printf '\nTypes: deb-src\nURIs: %s\nSuites: resolute-updates resolute-security\nComponents: main\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "$source_uri" >> /etc/apt/sources.list.d/ubuntu.sources
+  grep '^URIs:' /etc/apt/sources.list.d/ubuntu.sources > /provenance/snapshot-pin.txt
+  run_step 'apt-get update with pinned source indexes' 900 /provenance/apt-update-sources.log \
+    apt-get "${apt_opts[@]}" update
+fi
 cd /source-input
-run_step 'download expat 2.7.4-1ubuntu0.2 source' 300 /provenance/source-fetch.log \
-  apt-get "${apt_opts[@]}" source --download-only expat=2.7.4-1ubuntu0.2
+run_step 'download expat 2.7.4-1ubuntu0.3 source' 600 /provenance/source-fetch.log \
+  apt-get "${apt_opts[@]}" source --download-only expat=2.7.4-1ubuntu0.3
 sha256sum -c /recipe/inputs.sha256 > /provenance/source-hashes.log
-run_step 'install build dependencies' 480 /provenance/build-dep.log \
-  apt-get "${apt_opts[@]}" build-dep -y ./expat_2.7.4-1ubuntu0.2.dsc
+run_step 'install build dependencies' 900 /provenance/build-dep.log \
+  apt-get "${apt_opts[@]}" build-dep -y ./expat_2.7.4-1ubuntu0.3.dsc
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > /provenance/toolchain-packages.tsv
 # The base digest retains its original packages. Save every added/upgraded
 # package so the frozen toolchain can be reconstructed after runner teardown.
@@ -85,22 +146,30 @@ awk -F '\t' 'NR == FNR {base[$1] = $2 FS $3; next}
   > /provenance/toolchain-delta.tsv
 mkdir -p /provenance/toolchain-debs
 cd /provenance/toolchain-debs
-# Each package download is its own bounded step: 300 seconds per package,
-# with the failure naming the package that could not be fetched. Large
-# compiler debs such as cpp-15 (~30MB) need minutes on a mildly degraded
-# mirror, while APT::Acquire::Retries=5 with Acquire::http::Timeout=20 still
-# kills a truly dead connection in about 100 seconds.
-echo 'expat-prepare: toolchain downloads: starting (300s per package)'
+# Each package download is bounded at 300 seconds per package, four at a
+# time. The serial loop was the amd64 failure mode of run 45626985603: on
+# a slow snapshot window serving 5-190 kB/s it was still fetching more
+# than 35 minutes after container start, and the harness marker wall
+# killed a prepare that was otherwise healthy. Parallel workers cannot
+# share one apt lock or partial-download directory, hence the per-spec
+# Dir::Cache::archives under mktemp; finished .deb files still land in
+# this directory. A failure names the spec that died, and
+# APT::Acquire::Retries=5 with Acquire::http::Timeout=20 still kills a
+# truly dead connection in about 100 seconds. The shared append log may
+# interleave worker output.
+echo 'expat-prepare: toolchain downloads: starting (300s per package, 4 parallel)'
 while IFS="$(printf '\t')" read -r package version architecture; do
-  status=0
-  timeout -k 15 300 apt-get "${apt_opts[@]}" download "$package:$architecture=$version" 2>&1 \
-    | tee -a /provenance/toolchain-download.log || status=$?
-  if (( status != 0 )); then
-    echo "expat-prepare: toolchain download FAILED for $package $version $architecture (status $status)" >&2
-    tail -n 20 /provenance/toolchain-download.log >&2 || true
-    exit "$status"
-  fi
-done < /provenance/toolchain-delta.tsv
+  printf '%s:%s=%s\n' "$package" "$architecture" "$version"
+done < /provenance/toolchain-delta.tsv > /provenance/toolchain-specs.txt
+fetch_status=0
+xargs -a /provenance/toolchain-specs.txt -d '\n' -P 4 -I SPEC bash -c \
+  'lockdir=$(mktemp -d); timeout -k 15 300 apt-get -o APT::Acquire::Retries=5 -o Acquire::http::Timeout=20 -o Acquire::https::CAInfo=/etc/ssl/certs/ca-certificates.crt -o Dir::Cache::archives="$lockdir" download SPEC >> /provenance/toolchain-download.log 2>&1 || { echo "expat-prepare: toolchain download FAILED for SPEC" >> /provenance/toolchain-download.log; exit 1; }' \
+  || fetch_status=$?
+if (( fetch_status != 0 )); then
+  echo "expat-prepare: toolchain downloads FAILED (status $fetch_status)" >&2
+  tail -n 20 /provenance/toolchain-download.log >&2 || true
+  exit "$fetch_status"
+fi
 echo 'expat-prepare: toolchain downloads: done'
 find . -maxdepth 1 -type f -name '*.deb' -exec sha256sum {} + \
   > /provenance/toolchain-debs.unsorted.sha256
