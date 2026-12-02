@@ -103,6 +103,14 @@ test('authenticated Dependabot has only a dependency-file exception', async () =
   }
 });
 
+test('fixture pins mirror alone is a dependency-only change', async () => {
+  const bot = { login: 'dependabot[bot]', type: 'Bot' };
+  const files = [{ filename: 'runtime-security/python-consumer-fixture/pins.txt', status: 'modified' }];
+  const { api, statuses } = fixture({ pulls: [pull(null, { user: bot })], files });
+  assert.equal(await checkPullRequest(api, 350), true);
+  assert.equal(statuses.at(-1)?.body.state, 'success');
+});
+
 test('head or body mutation during evaluation cannot receive stale success', async () => {
   for (const updated of [pull(null), pull(null, { head: { sha: nextSha } })]) {
     const { api, statuses } = fixture({ pulls: [pull(), updated] });

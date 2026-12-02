@@ -10,6 +10,7 @@ const DEPENDENCY_FILES = new Set([
   'requirements.txt', 'requirements-dev.txt',
   'dashboard/package.json', 'dashboard/package-lock.json',
   'cli/package.json', 'cli/package-lock.json',
+  'runtime-security/python-consumer-fixture/pins.txt',
 ]);
 type JsonObject = Record<string, unknown>;
 type Api = { request(path: string, method?: string, body?: JsonObject): Promise<unknown> };
