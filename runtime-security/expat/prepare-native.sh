@@ -16,7 +16,7 @@ case "$(uname -m):$arch" in aarch64:arm64|x86_64:amd64) ;; *) exit 1 ;; esac
 # Index diet for amd64 (issue #1053): binary indexes keep the base-image
 # component set (quilt and devscripts, both build inputs, ship in universe),
 # while SOURCE indexes are restricted to main -- the only source package
-# this recipe resolves is expat 2.7.4-1ubuntu0.3 (resolute-security and
+# this recipe resolves is expat 2.7.4-1ubuntu0.4 (resolute-security and
 # resolute-updates pockets). A blanket deb-src over every component made
 # each update below carry the universe and multiverse source indexes
 # (~16 MB and ~2 MB compressed) that nothing here reads, which is what
@@ -72,11 +72,12 @@ run_step() {
 
 # Reproducibility pin. The Ubuntu source version below and this snapshot
 # stamp move together and must be re-pinned in the same change; the pair
-# verified on 2026-11-29 is 20261128T000000Z plus 2.7.4-1ubuntu0.3,
-# because Ubuntu superseded 2.7.4-1ubuntu0.2 in the live pockets and the
-# older snapshot no longer offers it. Evidence paths for the pair:
-# https://snapshot.ubuntu.com/ubuntu/20261128T000000Z/dists/resolute-security/main/binary-amd64/Packages
-# offers libexpat1 2.7.4-1ubuntu0.3, and the same suite's source/Sources
+# verified on 2026-12-02 is 20261202T000000Z plus 2.7.4-1ubuntu0.4,
+# because Ubuntu superseded 2.7.4-1ubuntu0.3 in the live pockets and the
+# arm64 lane died with "Version 2.7.4-1ubuntu0.3 ... not found" in run
+# 46812072881. Evidence paths for the pair:
+# https://snapshot.ubuntu.com/ubuntu/20261202T000000Z/dists/resolute-security/main/binary-amd64/Packages
+# offers libexpat1 2.7.4-1ubuntu0.4, and the same suite's source/Sources
 # offers the expat source with exactly the hashes recorded in
 # inputs.sha256. Override the stamp with AELIRA_EXPAT_UBUNTU_SNAPSHOT; an
 # explicitly empty value keeps the live mirrors, which is the
@@ -92,7 +93,7 @@ run_step() {
 # source-only stanza on the amd64 snapshot tree (added below, after the
 # tool install supplies the TLS bundle) serves both architectures the
 # same signed bytes.
-snapshot_stamp="${AELIRA_EXPAT_UBUNTU_SNAPSHOT-20261128T000000Z}"
+snapshot_stamp="${AELIRA_EXPAT_UBUNTU_SNAPSHOT-20261202T000000Z}"
 if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
   # The CA bundle baked into the pinned base image fails certificate
   # verification against snapshot.ubuntu.com. Lift trust with one round
@@ -117,8 +118,15 @@ run_step 'apt-get update' 900 /provenance/apt-update.log \
 # The TLS bundle package is installed here because on arm64 the
 # source-only snapshot stanza added next is an https fetch, and the arm64
 # base image has no current bundle of its own.
-run_step 'install build tooling and libexpat1' 900 /provenance/tool-install.log \
-  apt-get "${apt_opts[@]}" install -y ca-certificates dpkg-dev quilt devscripts python3 binutils libexpat1=2.7.4-1ubuntu0.3
+# The 900s bound was overrun by consecutive attempts during the
+# 2026-12-02 snapshot-service degradation window (throughput 5-100 kB/s;
+# apt was mid-unpack of the devscripts recommends chain with no apt
+# errors). The identical step died with status 124 on run 46866921206,
+# a branch that does not touch this recipe, so the bound - not the pin -
+# was the binding constraint. Doubling it keeps the step bounded and
+# visible (issue #1035 doctrine).
+run_step 'install build tooling and libexpat1' 1800 /provenance/tool-install.log \
+  apt-get "${apt_opts[@]}" install -y ca-certificates dpkg-dev quilt devscripts python3 binutils libexpat1=2.7.4-1ubuntu0.4
 if [[ "$arch" = arm64 ]]; then
   if [[ -n "$snapshot_stamp" ]]; then
     source_uri="https://snapshot.ubuntu.com/ubuntu/${snapshot_stamp}/"
@@ -132,11 +140,11 @@ if [[ "$arch" = arm64 ]]; then
     apt-get "${apt_opts[@]}" update
 fi
 cd /source-input
-run_step 'download expat 2.7.4-1ubuntu0.3 source' 600 /provenance/source-fetch.log \
-  apt-get "${apt_opts[@]}" source --download-only expat=2.7.4-1ubuntu0.3
+run_step 'download expat 2.7.4-1ubuntu0.4 source' 600 /provenance/source-fetch.log \
+  apt-get "${apt_opts[@]}" source --download-only expat=2.7.4-1ubuntu0.4
 sha256sum -c /recipe/inputs.sha256 > /provenance/source-hashes.log
 run_step 'install build dependencies' 900 /provenance/build-dep.log \
-  apt-get "${apt_opts[@]}" build-dep -y ./expat_2.7.4-1ubuntu0.3.dsc
+  apt-get "${apt_opts[@]}" build-dep -y ./expat_2.7.4-1ubuntu0.4.dsc
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > /provenance/toolchain-packages.tsv
 # The base digest retains its original packages. Save every added/upgraded
 # package so the frozen toolchain can be reconstructed after runner teardown.
