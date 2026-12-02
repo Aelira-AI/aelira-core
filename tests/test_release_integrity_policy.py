@@ -490,7 +490,9 @@ def test_pa11y_lock_omits_the_vulnerable_ftp_and_extractor_chain() -> None:
 
     assert manifest["dependencies"] == {"pa11y": "9.0.1"}
     # zod is forced past GHSA-mrhx-c7xc-m3w5; chromium-bidi 14 asks for zod 3.
-    assert manifest["overrides"] == {"@puppeteer/browsers": "3.2.4", "zod": "4.6.7"}
+    # ws 8.23.1 is forced for GHSA-37g9-w4hg-h9qr (HIGH, unbounded pong memory
+    # exhaustion); patched floor 8.23.0.
+    assert manifest["overrides"] == {"@puppeteer/browsers": "3.2.4", "zod": "4.6.7", "ws": "8.23.1"}
     zod = [entry for path, entry in lock["packages"].items() if path.endswith("/zod")]
     assert [entry["version"] for entry in zod] == ["4.6.7"]
     assert lock["packages"]["node_modules/pa11y"]["version"] == "9.0.1"
