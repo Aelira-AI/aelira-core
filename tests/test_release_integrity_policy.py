@@ -490,7 +490,13 @@ def test_pa11y_lock_omits_the_vulnerable_ftp_and_extractor_chain() -> None:
 
     assert manifest["dependencies"] == {"pa11y": "9.0.1"}
     # zod is forced past GHSA-mrhx-c7xc-m3w5; chromium-bidi 14 asks for zod 3.
-    assert manifest["overrides"] == {"@puppeteer/browsers": "3.2.4", "zod": "4.6.7"}
+    # ws 8.23.1 is forced for GHSA-37g9-w4hg-h9qr (HIGH, unbounded pong memory
+    # exhaustion); patched floor 8.23.0.
+    assert manifest["overrides"] == {
+        "@puppeteer/browsers": "3.2.4",
+        "zod": "4.6.7",
+        "ws": "8.23.1",
+    }
     zod = [entry for path, entry in lock["packages"].items() if path.endswith("/zod")]
     assert [entry["version"] for entry in zod] == ["4.6.7"]
     assert lock["packages"]["node_modules/pa11y"]["version"] == "9.0.1"
@@ -698,7 +704,6 @@ def test_api_runtime_satisfies_texlive_base_with_an_offline_placeholder() -> Non
     api = (ROOT / "Dockerfile").read_text()
     runtime = api.split("# Stage 2: Runtime", 1)[1]
     purge = "&& dpkg --purge --force-depends xdg-utils"
-    cleanup = "&& rm -rf /var/lib/apt/lists/*"
     install = "&& dpkg --install /tmp/aelira-xdg-utils-absent.deb"
     remove = "&& rm -rf /tmp/aelira-xdg-utils-absent /tmp/aelira-xdg-utils-absent.deb"
     build = "dpkg-deb --root-owner-group --build /tmp/aelira-xdg-utils-absent "
@@ -707,7 +712,7 @@ def test_api_runtime_satisfies_texlive_base_with_an_offline_placeholder() -> Non
     # neither the recipe's files nor a broken dpkg state reach a later layer.
     assert runtime.count(purge) == 1
     start = runtime.index(purge)
-    block = runtime[start : runtime.index(cleanup, start)]
+    block = runtime[start : runtime.index(remove, start) + len(remove)]
     assert block.count(build) == 1
     assert block.index(build) < block.index(install) < block.index(remove)
 
@@ -1087,7 +1092,7 @@ def test_trivy_inventory_ignore_contains_no_vulnerability_ids() -> None:
     )
 
 
-def test_trivy_blocking_ignore_has_exact_bounded_layer_false_positives() -> None:
+def test_trivy_blocking_ignore_is_empty_after_exemption_retirement() -> None:
     blocking_ignore = ROOT / ".trivyignore"
     tracked = subprocess.run(
         ["git", "ls-files", "--error-unmatch", blocking_ignore.name],
@@ -1104,25 +1109,13 @@ def test_trivy_blocking_ignore_has_exact_bounded_layer_false_positives() -> None
         r"(?m)^\s*((?:CVE-[0-9]{4}-[0-9]{4,}|GHSA-[23456789cfghjmpqrvwx]{4}(?:-[23456789cfghjmpqrvwx]{4}){2}))\s*$",
         allowlist,
     )
-    assert vulnerability_ids == ["GHSA-6v7p-g79w-8964", "CVE-2025-47273"]
-    owners = re.findall(r"(?m)^# owner: (.+)$", allowlist)
-    assert owners == ["security-team", "security-team"]
-    assert all("@" not in owner for owner in owners)
-    assert allowlist.count("# expires: 2026-11-30") == 2
-    justifications = re.findall(r"(?m)^# justification: (.+)$", allowlist)
-    assert len(justifications) == 2
-    assert all("#160" in justification for justification in justifications)
-    assert all(
-        "trivy 0.74.0" in justification.lower()
-        and "syft 1.52.0" in justification.lower()
-        and "final-image gate" in justification.lower()
-        for justification in justifications
-    )
+    assert vulnerability_ids == []
+    assert re.findall(r"(?m)^# owner: (.+)$", allowlist) == []
+    assert not allowlist.strip()
     documentation = (ROOT / "docs" / "RELEASE_INTEGRITY.md").read_text()
-    assert "two active bounded false-positive exemptions" in documentation
+    assert "expired on 2026-11-30 and were retired" in documentation
     assert "GHSA-6v7p-g79w-8964" in documentation
     assert "CVE-2025-47273" in documentation
-    assert "2026-11-30" in documentation
     assert "issue #160" in documentation
     assert "Trivy 0.74.0" in documentation
     assert "Syft 1.52.0" in documentation

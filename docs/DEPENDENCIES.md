@@ -8,6 +8,14 @@ and test tooling, including the runtime set),
 [`cli/package.json`](../cli/package.json) (CLI). This page is the human-readable
 map; the pinned files and JavaScript lockfiles are the truth.
 
+Known unresolved limitations: none currently. Two expired
+false-positive exemptions (`GHSA-6v7p-g79w-8964` for `msgpack==1.1.2` and
+`CVE-2025-47273` for `setuptools==70.3.0`) were bounded entries for stale
+lower-layer attributions already disproven by the issue #160 reassessment:
+Syft 1.52.0 and the final-image gate find only `msgpack` 1.2.2 and
+`setuptools` 84.0.0. Both expired on 2026-11-30, when `.trivyignore` was
+emptied and the governance validator passes with no exemptions.
+
 ## Backend (Python)
 
 Runtime dependencies live in `requirements.txt`; the sections below explain
@@ -248,7 +256,9 @@ that package version stays installable after the live archive supersedes it.
 
 The runtime stage of the production image resolves all Debian packages from
 one fixed snapshot: the single `ARG APT_SNAPSHOT` at the top of `Dockerfile`
-(currently `20261113T203523Z`, chosen as the newest archive first-entry date
+(currently `20261128T000000Z`, refreshed to carry the `krb5` 1.21.3-5+deb13u2
+and `gpgme1.0` 1.24.2-3+deb13u1 fixes, and at least as new as the `libpq5`
+17.12-0+deb13u1 first-entry date that set the previous stamp
 among the package versions the stage installs — driven by `libpq5`
 17.12-0+deb13u1). The stage rewrites apt sources to
 `http://snapshot.debian.org/archive/debian/TIMESTAMP/` and
@@ -271,6 +281,18 @@ against `snapshot.debian.org`. The verification for `20261113T203523Z` ran
 `apt-get -s install` of all 69 explicitly installed runtime packages at their
 exact current versions inside the pinned base image on both architectures,
 with 200s for all three suites' Release files.
+The verification for `20261128T000000Z` probed the archive directly: the
+Release files of `trixie` and `trixie-updates` under
+`/archive/debian/20261128T000000Z/` and of `trixie-security` under
+`/archive/debian-security/20261128T000000Z/` return 200; the `trixie-security`
+Packages indexes on both `amd64` and `arm64` select `libgssapi-krb5-2`,
+`libk5crypto3`, `libkrb5-3` and `libkrb5support0` at `1.21.3-5+deb13u2` and
+`libgpgme11t64` and `libgpgmepp6t64` at `1.24.2-3+deb13u1`; those fixed `.deb`
+files return 200 at the new stamp and 404 at `20261113T203523Z`, which is
+what forced the refresh; and the six previously pinned versions are all still
+in `trixie` main on both architectures. CI rebuilds the runtime stage on
+both architectures and re-runs the inventory gate, completing the Get-lines
+step of the procedure.
 
 ## The rest of the dependency inventories
 
