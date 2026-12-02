@@ -118,7 +118,14 @@ run_step 'apt-get update' 900 /provenance/apt-update.log \
 # The TLS bundle package is installed here because on arm64 the
 # source-only snapshot stanza added next is an https fetch, and the arm64
 # base image has no current bundle of its own.
-run_step 'install build tooling and libexpat1' 900 /provenance/tool-install.log \
+# The 900s bound was overrun by consecutive attempts during the
+# 2026-12-02 snapshot-service degradation window (throughput 5-100 kB/s;
+# apt was mid-unpack of the devscripts recommends chain with no apt
+# errors). The identical step died with status 124 on run 46866921206,
+# a branch that does not touch this recipe, so the bound - not the pin -
+# was the binding constraint. Doubling it keeps the step bounded and
+# visible (issue #1035 doctrine).
+run_step 'install build tooling and libexpat1' 1800 /provenance/tool-install.log \
   apt-get "${apt_opts[@]}" install -y ca-certificates dpkg-dev quilt devscripts python3 binutils libexpat1=2.7.4-1ubuntu0.4
 if [[ "$arch" = arm64 ]]; then
   if [[ -n "$snapshot_stamp" ]]; then
