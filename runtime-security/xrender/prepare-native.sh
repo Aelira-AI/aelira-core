@@ -84,7 +84,23 @@ run_step() {
 # 2026-11-19): no ports snapshots exist to pin yet, so only amd64 can
 # be stamped. Note the plain ${VAR-default}: an empty override must
 # stay empty rather than fall back to the default stamp.
-snapshot_stamp="${AELIRA_XRENDER_UBUNTU_SNAPSHOT-20261118T120000Z}"
+# The stamp must not lag the live pockets' CA-bootstrap packages: the
+# block below installs ca-certificates (pulling openssl, libssl3t64 and
+# openssl-provider-legacy with it) from the LIVE mirrors, and every
+# package the builder adds over the pristine base lands in
+# toolchain-delta.tsv, which verify-provenance.py requires to resolve
+# in the pinned snapshot's signed indexes. When Ubuntu uploaded
+# ca-certificates 20261130ubuntu0.26.04.1 to resolute-updates, the
+# 20261118T120000Z stamp stopped carrying it and every amd64 prepare
+# died at the toolchain download with "Can't find a source to download
+# version '20261130ubuntu0.26.04.1' of 'ca-certificates:amd64'" (run
+# 46812072881; reproduced 2026-12-02 in the pinned base image). Rotate
+# this stamp whenever the live pockets ship a newer ca-certificates or
+# openssl than it carries. Verified 2026-12-02: this stamp serves
+# ca-certificates 20261130ubuntu0.26.04.1, openssl/libssl3t64/
+# openssl-provider-legacy 3.5.5-1ubuntu3.7 and libxrender
+# 1:0.9.12-1build1 at the pinned version.
+snapshot_stamp="${AELIRA_XRENDER_UBUNTU_SNAPSHOT-20261202T000000Z}"
 if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
   # The CA bundle baked into the pinned base image fails certificate
   # verification against snapshot.ubuntu.com. Lift trust with one round
