@@ -72,11 +72,11 @@ run_step() {
 
 # Reproducibility pin. The Ubuntu source version below and this snapshot
 # stamp move together and must be re-pinned in the same change; the pair
-# verified on 2026-12-02 is 20261202T000000Z plus 2.7.4-1ubuntu0.4,
+# verified on 2026-12-03 is 20261203T000000Z plus 2.7.4-1ubuntu0.4,
 # because Ubuntu superseded 2.7.4-1ubuntu0.3 in the live pockets and the
 # arm64 lane died with "Version 2.7.4-1ubuntu0.3 ... not found" in run
 # 46812072881. Evidence paths for the pair:
-# https://snapshot.ubuntu.com/ubuntu/20261202T000000Z/dists/resolute-security/main/binary-amd64/Packages
+# https://snapshot.ubuntu.com/ubuntu/20261203T000000Z/dists/resolute-security/main/binary-amd64/Packages
 # offers libexpat1 2.7.4-1ubuntu0.4, and the same suite's source/Sources
 # offers the expat source with exactly the hashes recorded in
 # inputs.sha256. Override the stamp with AELIRA_EXPAT_UBUNTU_SNAPSHOT; an
@@ -92,8 +92,12 @@ run_step() {
 # pinned snapshot: source packages are architecture-independent, so a
 # source-only stanza on the amd64 snapshot tree (added below, after the
 # tool install supplies the TLS bundle) serves both architectures the
-# same signed bytes.
-snapshot_stamp="${AELIRA_EXPAT_UBUNTU_SNAPSHOT-20261202T000000Z}"
+# same signed bytes. Re-verified 2026-12-03 after the same openssl
+# 3.5.5-1ubuntu3.8 pocket bump that timed out the amd64 tool-install loop
+# at exit 124 in run 47056511389: at stamp 20261203T000000Z libexpat1 and
+# the expat source are still carried at 2.7.4-1ubuntu0.4 in
+# resolute-security and resolute-updates, with ca-certificates present.
+snapshot_stamp="${AELIRA_EXPAT_UBUNTU_SNAPSHOT-20261203T000000Z}"
 if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
   # The CA bundle baked into the pinned base image fails certificate
   # verification against snapshot.ubuntu.com. Lift trust with one round
