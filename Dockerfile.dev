@@ -109,7 +109,15 @@ COPY scripts/verify_final_python_packages.py /app/scripts/verify_final_python_pa
 COPY scripts/verify_final_os_packages.py /app/scripts/verify_final_os_packages.py
 
 # Install system dependencies + LaTeXML stack
+# libcairo2-dev pulls libfontconfig-dev, which needs libexpat1-dev, and the
+# archive's libexpat1-dev pins libexpat1 to the exact Debian version that the
+# python-expat-base stage above already replaced with the +aelira1 rebuild.
+# Feed the rebuilt dev package to this same apt transaction so the dependency
+# resolves against the installed rebuild; install-backports.sh dev at the end
+# of this RUN then re-asserts every installed binary of the expat source at
+# +aelira1 before the layer commits.
 RUN apt-get update && apt-get install -y \
+    /tmp/debian-backports/expat/libexpat1-dev_*.deb \
     build-essential \
     gcc \
     patch \
