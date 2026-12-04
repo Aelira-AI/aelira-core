@@ -30,15 +30,18 @@ function receiptFor(backport: Backport, arch = 'arm64'): string {
 
 describe('backport recipes', () => {
   test('the repository recipes cover the reviewed CVEs and nothing else', () => {
-    expect(backports.map((item) => item.source)).toEqual(['libx11', 'libxml2', 'libxrender']);
+    expect(backports.map((item) => item.source)).toEqual(['expat', 'libx11', 'libxml2', 'libxrender']);
     expect(libxml2.fixed).toEqual(['CVE-2026-6653', 'CVE-2026-74860', 'CVE-2026-86138', 'CVE-2026-86140',
       'CVE-2026-86142', 'CVE-2026-86143', 'CVE-2026-86144']);
     expect(libxml2.assertions).toEqual([['CVE-2026-86139', 'uri.c']]);
     expect(libx11.fixed).toEqual(['CVE-2026-88806', 'CVE-2026-94283', 'CVE-2026-94284', 'CVE-2026-94285']);
     expect(backports.find((item) => item.source === 'libxrender')!.fixed).toEqual(['CVE-2026-88807']);
+    expect(backports.find((item) => item.source === 'expat')!.fixed).toEqual(['CVE-2026-137992']);
     for (const backport of backports) {
       expect(backport.preseeded).toEqual([]);
-      expect(backport.disclosure).toBe('docs/security/debian-backports-0.10.0.md');
+      expect(backport.disclosure).toBe(backport.source === 'expat'
+        ? 'docs/security/debian-backports-0.15.0.md'
+        : 'docs/security/debian-backports-0.10.0.md');
     }
   });
 

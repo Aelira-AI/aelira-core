@@ -1307,7 +1307,7 @@
       "packages": [
         {
           "name": "libexpat1",
-          "installedVersion": "2.9.0-1~deb13u1"
+          "installedVersion": "2.9.0-1~deb13u1+aelira1"
         }
       ],
       "status": "not_affected",
@@ -1323,7 +1323,7 @@
       "packages": [
         {
           "name": "libexpat1",
-          "installedVersion": "2.9.0-1~deb13u1"
+          "installedVersion": "2.9.0-1~deb13u1+aelira1"
         }
       ],
       "status": "not_affected",
@@ -1570,7 +1570,7 @@
       "packages": [
         {
           "name": "libexpat1",
-          "installedVersion": "2.9.0-1~deb13u1"
+          "installedVersion": "2.9.0-1~deb13u1+aelira1"
         }
       ],
       "status": "not_affected",
@@ -1586,7 +1586,7 @@
       "packages": [
         {
           "name": "libexpat1",
-          "installedVersion": "2.9.0-1~deb13u1"
+          "installedVersion": "2.9.0-1~deb13u1+aelira1"
         }
       ],
       "status": "not_affected",
@@ -1707,6 +1707,220 @@
       "reviewed": "2026-11-29",
       "expires": "2027-03-19",
       "disclosure": "docs/security/known-unfixed-advisories-0.14.0.md"
+    },
+    {
+      "id": "CVE-2026-34990",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libcups2t64",
+          "installedVersion": "2.4.10-3+deb13u2"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "reason": "Local race exploit in the cupsd daemon. The image installs no CUPS daemon: cups, cups-daemon and cups-bsd are absent and only the client library libcups2t64 is present, pulled in by the texlive chain. A live probe of the running API container (2026-12-04) found no cupsd binary, no cupsd process and no listener other than the Docker DNS resolver and the application uvicorn on :8000. Same package and justification as CVE-2026-34980.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140370",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Heap overflow in the ImageMagick MAC decoder. The shipped /etc/ImageMagick-7/policy.xml denies every coder except {PNG,JPEG,JPG} read-write and {EPS,PDF,PAM} read, so the MAC coder cannot be selected; the document validator magic-byte allowlist (png, jpeg, gif, webp, pdf, html, xml, latex) rejects .mac inputs before ImageMagick runs, and upload image routes use Pillow. The vulnerable decoder is unreachable from any input.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140374",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "affected",
+      "reason": "MSVG resource exhaustion in ImageMagick. The MSVG parser is compiled into libMagickCore; the shipped coder policy denies the SVG and MVG formats, closing the file-driven entry point, and the residual in-process path is bounded by the policy resource limits (memory 256MiB, map 512MiB, disk 1GiB, time 50s, 2 threads, list length 32), MAGICK_TIME_LIMIT=50, the 60-second latexmlpost timeout and the worker container memory limit. Denial of service only, bounded, on the containment pattern recorded for CVE-2026-109260. Accepted pending the upstream 7.1.2-36 fix, for which no Debian trixie build exists.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140372",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Heap over-read in the ImageMagick HEIC decoder. The shipped /etc/ImageMagick-7/policy.xml denies every coder except {PNG,JPEG,JPG} read-write and {EPS,PDF,PAM} read, so the HEIC/HEIF coder cannot be selected; the document validator magic-byte allowlist (png, jpeg, gif, webp, pdf, html, xml, latex) rejects HEIC container bytes before ImageMagick runs, and upload image routes use Pillow. The vulnerable decoder is unreachable from any input.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140373",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "affected",
+      "reason": "Heap buffer overflow in the PostScript decoder. EPS and PDF graphics reads are policy-permitted by design on the LaTeXML graphics path, so a crafted EPS or PDF document embedded in authored LaTeX can reach the decoder: this row is accepted as affected, not dispositioned away. Execution is confined to the LaTeX sandbox — MAGICK_TIME_LIMIT=50, the 60-second latexmlpost timeout, the policy resource limits (memory 256MiB, map 512MiB, disk 1GiB, 2 threads, list length 32) and the worker container memory limit — on the containment pattern recorded for CVE-2026-109260 and CVE-2026-140374. Inputs are graphics embedded in authored documents, not unauthenticated uploads. Accepted pending the upstream 7.1.2-36 fix, for which no Debian trixie build exists.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140378",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Uninitialized pointer dereference in the ImageMagick MSL decoder. MSL is entered only via an explicit msl: specifier or an MSL script file, which no application code names; the shipped coder policy denies the MSL coder (only {PNG,JPEG,JPG} read-write and {EPS,PDF,PAM} read are permitted) and the document validator magic-byte allowlist rejects other inputs before ImageMagick runs. The vulnerable decoder is unreachable from any input.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     }
   ]
 }
