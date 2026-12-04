@@ -163,7 +163,7 @@ assert "".join(internal_text) == "retained"
 package_version = subprocess.check_output(
     ["dpkg-query", "-W", "-f=${Version}", "libexpat1:" + os.environ["AELIRA_EXPAT_HOST_ARCH"]], text=True
 ).strip()
-assert package_version == "2.7.4-1ubuntu0.3+aelira1", package_version
+assert package_version == "2.7.4-1ubuntu0.4+aelira1", package_version
 assert subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip() == os.environ["AELIRA_EXPAT_HOST_ARCH"]
 assert hashlib.sha256(lib_path.read_bytes()).hexdigest() == os.environ["AELIRA_EXPAT_EXPECTED_LIB_SHA256"]
 wide_path = lib_path.with_name("libexpatw.so.1.11.2")
