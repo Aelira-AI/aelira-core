@@ -51,7 +51,7 @@ reports it Patched.
 ## Distro python3.13 tarfile/zipfile CLI (`python3.13` 3.13.5-2+deb13u5)
 
 Reported by the scanner 2026-12-05 with no fixed version in the pinned apt
-snapshot. Reviewed 2026-12-06, review window closing 2027-01-12.
+snapshot. Reviewed 2026-12-05, review window closing 2027-01-12.
 
 The advisory describes privilege escalation through the `python -m tarfile` /
 `python -m zipfile` command-line entry points: on a failed decompression the
@@ -69,7 +69,7 @@ path is never entered.
 
 | CVE | Packages | Review | Rationale |
 | --- | --- | --- | --- |
-| CVE-2026-115791 | `python3.13`, `python3.13-minimal`, `libpython3.13-minimal`, `libpython3.13-stdlib` | Not affected — `vulnerable_code_not_in_execute_path` | Privilege escalation via stdlib shadowing on failed `python -m tarfile`/`python -m zipfile` extraction. Requires running the distro `python3.13` CLI on attacker-controlled archives; the application runtime is python.org 3.14 under `/usr/local` and no process invokes `python3.13 -m tarfile` or `python3.13 -m zipfile`. Reviewed 2026-12-06. |
+| CVE-2026-115791 | `python3.13`, `python3.13-minimal`, `libpython3.13-minimal`, `libpython3.13-stdlib` | Not affected — `vulnerable_code_not_in_execute_path` | Privilege escalation via stdlib shadowing on failed `python -m tarfile`/`python -m zipfile` extraction. Requires running the distro `python3.13` CLI on attacker-controlled archives; the application runtime is python.org 3.14 under `/usr/local` and no process invokes `python3.13 -m tarfile` or `python3.13 -m zipfile`. Reviewed 2026-12-05. |
 
 ## JSON::XS (`libjson-xs-perl` 4.040-1~deb13u1)
 
@@ -77,7 +77,7 @@ Reported by the scanner 2026-12-05: five HIGH decode-path resource flaws in
 JSON::XS before 4.05 — memory exhaustion, leak and stack exhaustion around
 the `allow_tags`, `incr_parse`, `decode_hv`, `decode_str` and `encode_rv`
 paths. Debian trixie ships 4.040 with no fixed version and no DSA, so the
-pinned snapshot carries 4.040-1~deb13u1. Reviewed 2026-12-06, review window
+pinned snapshot carries 4.040-1~deb13u1. Reviewed 2026-12-05, review window
 closing 2027-01-12.
 
 `libjson-xs-perl` is present in the image only as a TeX Live tool dependency
@@ -89,8 +89,8 @@ pipeline, never JSON input. The vulnerable decode paths cannot be entered.
 
 | CVE | Package | Review | Rationale |
 | --- | --- | --- | --- |
-| CVE-2026-124536 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-06. |
-| CVE-2026-124539 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-06. |
-| CVE-2026-124540 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-06. |
-| CVE-2026-124541 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-06. |
-| CVE-2026-129115 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-06. |
+| CVE-2026-124536 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
+| CVE-2026-124539 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
+| CVE-2026-124540 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
+| CVE-2026-124541 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
+| CVE-2026-129115 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |

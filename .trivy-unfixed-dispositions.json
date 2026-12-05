@@ -1946,7 +1946,7 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "reason": "Advisory requires invoking the distro python3.13 tarfile/zipfile CLI on attacker-controlled archives; the image application runtime is python.org 3.14 under /usr/local and no process invokes python3.13 -m tarfile/zipfile.",
-      "reviewed": "2026-12-06",
+      "reviewed": "2026-12-05",
       "expires": "2027-01-12",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     },
@@ -1962,7 +1962,7 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "reason": "libjson-xs-perl is present only as a TeX Live tool dependency; no Perl process in the image decodes untrusted JSON (decode-path flaws unreachable).",
-      "reviewed": "2026-12-06",
+      "reviewed": "2026-12-05",
       "expires": "2027-01-12",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     },
@@ -1978,7 +1978,7 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "reason": "libjson-xs-perl is present only as a TeX Live tool dependency; no Perl process in the image decodes untrusted JSON (decode-path flaws unreachable).",
-      "reviewed": "2026-12-06",
+      "reviewed": "2026-12-05",
       "expires": "2027-01-12",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     },
@@ -1994,7 +1994,7 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "reason": "libjson-xs-perl is present only as a TeX Live tool dependency; no Perl process in the image decodes untrusted JSON (decode-path flaws unreachable).",
-      "reviewed": "2026-12-06",
+      "reviewed": "2026-12-05",
       "expires": "2027-01-12",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     },
@@ -2010,7 +2010,7 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "reason": "libjson-xs-perl is present only as a TeX Live tool dependency; no Perl process in the image decodes untrusted JSON (decode-path flaws unreachable).",
-      "reviewed": "2026-12-06",
+      "reviewed": "2026-12-05",
       "expires": "2027-01-12",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     },
@@ -2026,7 +2026,7 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "reason": "libjson-xs-perl is present only as a TeX Live tool dependency; no Perl process in the image decodes untrusted JSON (decode-path flaws unreachable).",
-      "reviewed": "2026-12-06",
+      "reviewed": "2026-12-05",
       "expires": "2027-01-12",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     }
