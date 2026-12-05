@@ -7,6 +7,10 @@ xdg-utils is removed, yet texlive-base still depends on it. An empty local
 placeholder package provides the name so the dpkg database stays consistent
 and apt keeps working in images built from this one.
 
+libio-socket-ssl-perl (CVE-2026-129892, unfixed at the pinned snapshot) and
+liblwp-protocol-https-perl are purged for the same reason; a second empty
+placeholder provides liblwp-protocol-https-perl for libwww-perl's dependency.
+
 The system trust store must not trust emSign ECC Root CA - G3 and must keep the
 three emSign roots that are not affected (GHSA-6q48-6c7w-9gw2).
 
@@ -36,6 +40,9 @@ from pathlib import Path
 # mail client. libxml2-utils ships xmllint and xmlcatalog, which nothing runs.
 # The ffmpeg and ffprobe programs come from the image's own FFmpeg 9.0.2 build
 # under /opt/ffmpeg9, so Debian's ffmpeg and its libraries must not return.
+# libio-socket-ssl-perl (CVE-2026-129892, no fixed version at the pinned
+# snapshot) and liblwp-protocol-https-perl ride in through latexml; no code
+# path makes an outbound TLS request from Perl, so both are purged.
 # librist4 and its libcjson1 dependency, and libsndfile1 through PulseAudio,
 # were installed only for Debian's FFmpeg libraries.
 DEBIAN_FFMPEG_PACKAGES = (
@@ -52,7 +59,13 @@ DEBIAN_FFMPEG_PACKAGES = (
     "libcjson1",
     "libsndfile1",
 )
-ABSENT_PACKAGES = ("xdg-utils", "libxml2-utils", *DEBIAN_FFMPEG_PACKAGES)
+ABSENT_PACKAGES = (
+    "xdg-utils",
+    "libxml2-utils",
+    "libio-socket-ssl-perl",
+    "liblwp-protocol-https-perl",
+    *DEBIAN_FFMPEG_PACKAGES,
+)
 ABSENT_EXECUTABLES = (
     "xdg-desktop-icon",
     "xdg-desktop-menu",
@@ -70,6 +83,16 @@ ABSENT_EXECUTABLES = (
 # xdg-utils so vulnerability scanners do not inventory the removed package.
 PLACEHOLDER_PACKAGE = "aelira-xdg-utils-absent"
 PLACEHOLDER_PROVIDES = ("xdg-utils",)
+# libwww-perl declares a hard dependency on liblwp-protocol-https-perl, the
+# sole consumer of the purged libio-socket-ssl-perl. The Dockerfile satisfies
+# that edge with a second empty Provides package whose name matches neither
+# purged Perl TLS package.
+TLS_PLACEHOLDER_PACKAGE = "aelira-perl-tls-absent"
+TLS_PLACEHOLDER_PROVIDES = ("liblwp-protocol-https-perl",)
+PLACEHOLDER_CONTRACTS = (
+    (PLACEHOLDER_PACKAGE, PLACEHOLDER_PROVIDES),
+    (TLS_PLACEHOLDER_PACKAGE, TLS_PLACEHOLDER_PROVIDES),
+)
 # dpkg lists the root directory of every package, even one with no payload.
 ROOT_DIRECTORY_ENTRY = "/."
 
@@ -197,24 +220,26 @@ def placeholder_errors(
     records: Iterable[tuple[str, str, str]],
     files: Callable[[str], list[str]],
 ) -> list[str]:
-    """Return every way the xdg-utils placeholder deviates from its contract."""
-    fields = [
-        provides for package, _, provides in records if package == PLACEHOLDER_PACKAGE
-    ]
-    if not fields:
-        return [f"placeholder must be installed: {PLACEHOLDER_PACKAGE}"]
-    errors = []
-    provides = tuple(item.strip() for item in fields[0].split(",") if item.strip())
-    if provides != PLACEHOLDER_PROVIDES:
-        errors.append(
-            f"placeholder must provide exactly {', '.join(PLACEHOLDER_PROVIDES)}: "
-            f"{PLACEHOLDER_PACKAGE} provides {', '.join(provides) or 'nothing'}"
+    """Return every way a placeholder deviates from its contract."""
+    errors: list[str] = []
+    for placeholder, expected_provides in PLACEHOLDER_CONTRACTS:
+        fields = [
+            provides for package, _, provides in records if package == placeholder
+        ]
+        if not fields:
+            errors.append(f"placeholder must be installed: {placeholder}")
+            continue
+        provides = tuple(item.strip() for item in fields[0].split(",") if item.strip())
+        if provides != expected_provides:
+            errors.append(
+                f"placeholder must provide exactly {', '.join(expected_provides)}: "
+                f"{placeholder} provides {', '.join(provides) or 'nothing'}"
+            )
+        errors.extend(
+            f"placeholder must own no files: {path}"
+            for path in files(placeholder)
+            if path != ROOT_DIRECTORY_ENTRY
         )
-    errors.extend(
-        f"placeholder must own no files: {path}"
-        for path in files(PLACEHOLDER_PACKAGE)
-        if path != ROOT_DIRECTORY_ENTRY
-    )
     return errors
 
 

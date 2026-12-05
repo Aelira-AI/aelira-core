@@ -35,7 +35,7 @@ if [[ -z "$builder" ]]; then
     --cpus 4 --memory 8g --pids-limit 512 -e AELIRA_EXPAT_HOST_ARCH="$arch" \
     -v "$recipe_dir:/recipe:ro" -v "$source_dir:/source-input" \
     -v "$output/provenance:/provenance" "$base" /bin/bash /recipe/prepare-native.sh
-  prepare_deadline=$(( prepare_started + 2100 ))
+  prepare_deadline=$(( prepare_started + 2700 ))
   prepare_polls=0
   while [[ ! -f "$marker" ]]; do
     now=$(date +%s)
@@ -48,7 +48,7 @@ if [[ -z "$builder" ]]; then
       echo "expat-prepare: container ended as $state (exit $exit_code) without writing the completion marker" >&2
     elif (( now >= prepare_deadline )); then
       if [[ -f "$marker" ]]; then break; fi
-      echo "expat-prepare: completion marker still absent 35 minutes after container start; container still running" >&2
+      echo "expat-prepare: completion marker still absent 45 minutes after container start; container still running" >&2
     else
       prepare_polls=$(( prepare_polls + 1 ))
       if (( prepare_polls % 4 == 0 )); then
@@ -83,7 +83,7 @@ printf '%s\n' "$builder" > "$output/provenance/frozen-builder-id.txt"
 docker run --rm --platform "linux/$arch" --user "$(id -u):$(id -g)" \
   --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
   --cap-drop ALL --security-opt no-new-privileges \
-  "$builder" /bin/bash -euo pipefail -c 'test "$(dpkg --print-architecture)" = "$1"; test "$(dpkg-query -W libexpat1 | cut -f2)" = 2.7.4-1ubuntu0.2' sh "$arch"
+  "$builder" /bin/bash -euo pipefail -c 'test "$(dpkg --print-architecture)" = "$1"; test "$(dpkg-query -W libexpat1 | cut -f2)" = 2.7.4-1ubuntu0.4' sh "$arch"
 docker run --rm --platform "linux/$arch" --user "$(id -u):$(id -g)" \
   --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
   --cap-drop ALL --security-opt no-new-privileges "$builder" \
@@ -105,9 +105,9 @@ for build in a b; do
 done
 
 for artifact in \
-  'expat_2.7.4-1ubuntu0.2+aelira1.dsc' \
-  'expat_2.7.4-1ubuntu0.2+aelira1.debian.tar.xz' \
-  "libexpat1_2.7.4-1ubuntu0.2+aelira1_${arch}.deb"; do
+  'expat_2.7.4-1ubuntu0.4+aelira1.dsc' \
+  'expat_2.7.4-1ubuntu0.4+aelira1.debian.tar.xz' \
+  "libexpat1_2.7.4-1ubuntu0.4+aelira1_${arch}.deb"; do
   cmp "$output/build-a/$artifact" "$output/build-b/$artifact"
   sha256sum "$output/build-a/$artifact" >> "$output/reproducible-sha256.txt"
 done
@@ -118,7 +118,7 @@ for build in a b; do
   grep -Eq '^# ERROR: 0$' "$output/build-$build/upstream-tests.log"
 done
 
-deb="$output/build-a/libexpat1_2.7.4-1ubuntu0.2+aelira1_${arch}.deb"
+deb="$output/build-a/libexpat1_2.7.4-1ubuntu0.4+aelira1_${arch}.deb"
 mkdir "$output/extracted"
 docker run --rm --platform "linux/$arch" --user "$(id -u):$(id -g)" \
   --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
@@ -127,7 +127,7 @@ docker run --rm --platform "linux/$arch" --user "$(id -u):$(id -g)" \
   "$builder" /bin/bash -euo pipefail -c 'dpkg-deb -x /candidate.deb /extracted; dpkg-deb -f /candidate.deb Package; dpkg-deb -f /candidate.deb Version; dpkg-deb -f /candidate.deb Architecture' \
   > "$output/package-metadata.txt"
 grep -Fx 'libexpat1' "$output/package-metadata.txt"
-grep -Fx '2.7.4-1ubuntu0.2+aelira1' "$output/package-metadata.txt"
+grep -Fx '2.7.4-1ubuntu0.4+aelira1' "$output/package-metadata.txt"
 grep -Fx "$arch" "$output/package-metadata.txt"
 triplet="$(case "$arch" in arm64) echo aarch64-linux-gnu ;; amd64) echo x86_64-linux-gnu ;; esac)"
 lib="$output/extracted/usr/lib/$triplet/libexpat.so.1.11.2"

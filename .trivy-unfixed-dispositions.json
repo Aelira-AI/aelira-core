@@ -1307,7 +1307,7 @@
       "packages": [
         {
           "name": "libexpat1",
-          "installedVersion": "2.9.0-1~deb13u1"
+          "installedVersion": "2.9.0-1~deb13u1+aelira1"
         }
       ],
       "status": "not_affected",
@@ -1323,7 +1323,7 @@
       "packages": [
         {
           "name": "libexpat1",
-          "installedVersion": "2.9.0-1~deb13u1"
+          "installedVersion": "2.9.0-1~deb13u1+aelira1"
         }
       ],
       "status": "not_affected",
@@ -1570,7 +1570,7 @@
       "packages": [
         {
           "name": "libexpat1",
-          "installedVersion": "2.9.0-1~deb13u1"
+          "installedVersion": "2.9.0-1~deb13u1+aelira1"
         }
       ],
       "status": "not_affected",
@@ -1586,7 +1586,7 @@
       "packages": [
         {
           "name": "libexpat1",
-          "installedVersion": "2.9.0-1~deb13u1"
+          "installedVersion": "2.9.0-1~deb13u1+aelira1"
         }
       ],
       "status": "not_affected",
@@ -1645,398 +1645,6 @@
       "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
     },
     {
-      "id": "CVE-2026-112321",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "AUTH_GSSAPI server handler in the legacy MIT krb5 RPCSEC_GSS service interface (lib/rpc/svc_auth_gssapi.c). The API image ships krb5 libraries only as transitive dependencies of the curl/GnuTLS chain; it runs no RPCSEC_GSS service, no gssproxy, and no KDC, and no component links the svc_auth_gssapi server entry points.",
-      "reviewed": "2026-11-10",
-      "expires": "2027-02-06",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-112322",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "clean_client() in the legacy MIT krb5 RPCSEC_GSS service interface (lib/rpc/svc_auth_gssapi.c). The API image runs no RPCSEC_GSS service; the krb5 libraries present are client-side transitive dependencies of the curl/GnuTLS chain and this handler is never reached.",
-      "reviewed": "2026-11-10",
-      "expires": "2027-02-06",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-112323",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "Variant of the AUTH_GSSAPI server handler in the legacy MIT krb5 RPCSEC_GSS service interface (lib/rpc/svc_auth_gssapi.c). The API image runs no RPCSEC_GSS service and no component links this handler.",
-      "reviewed": "2026-11-10",
-      "expires": "2027-02-06",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-119079",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "decode_sequence_of() in Kerberos ASN.1 message processing (lib/krb5/asn.1/asn1_encode.c) reachable from KDC and admin-server code paths. The container runs no KDC, kadmin, or kprop service, and client-side GSSAPI credential use by curl does not exercise these decode paths.",
-      "reviewed": "2026-11-10",
-      "expires": "2027-02-06",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-71199",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "authentication indicator bypass using an unkeyed checksum in the CAMMAC authdata container. Indicators are issued by a KDC and validated by Kerberos application servers; the image runs neither, and consumes no authentication indicators. The krb5 libraries are present only as transitive client-side dependencies of the curl/GnuTLS chain.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-71200",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "NULL pointer dereference in the KDC PKINIT code path when a KDC is configured to allow PKINIT authentication. The image runs no KDC and no PKINIT responder; client-side krb5 use by the curl/GnuTLS chain never reaches the KDC PKINIT handler.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-107364",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "large read overrun in a KDC process triggered by an unauthenticated request. The vulnerable loop is KDC request processing; the image runs no KDC, and the krb5 libraries are transitive client-side dependencies of the curl/GnuTLS chain.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-112315",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "RPCSEC_GSS authentication routines in lib/rpc/authgss_prot.c leak partially decoded buffers on failure, a kadmind denial-of-service path. The image runs no kadmind and no RPCSEC_GSS service, and no component links the server-side RPC authentication entry points.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-112316",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "xdr_krb5_tl_data() in lib/kadm5/kadm_rpc_xdr.c fails to free partially decoded data on decode failure. This is kadmind-only RPC XDR code; no kadmin service runs in the image and the kadm5 RPC server path is never executed.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-112317",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "krb5_ktkdb_get_entry() in lib/kdb/keytab.c fails to free decrypted key material when a post-decryption check fails. The keytab database path is exercised only by the KDC and kadmind, neither of which runs in this image.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-112318",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "kadmin policy RPC stubs in kadmin/server/server_stubs.c accept a NULL policy name decoded by xdr_nullstring(). kadmind is absent from the image and these server stubs are never executed.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-112319",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "the GSS-RPC layer enforces no size limit on XDR-decoded data, exhausting kadmind memory. The image runs no kadmind and serves no GSS-RPC traffic.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-112320",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "the GSS-RPC transport layer leaks the previous authentication context when a client switches from a GSS flavor to a non-GSS flavor on the same TCP connection. The context-leak denial of service is specific to kadmind, which the image does not run, and no RPCSEC_GSS service is served here.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
-      "id": "CVE-2026-118380",
-      "osFamily": "debian",
-      "packages": [
-        {
-          "name": "libgssapi-krb5-2",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libk5crypto3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5-3",
-          "installedVersion": "1.21.3-5+deb13u1"
-        },
-        {
-          "name": "libkrb5support0",
-          "installedVersion": "1.21.3-5+deb13u1"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "an active network attacker can alter arguments sent by a legitimate client to RPC services protected by RPCSEC_GSS or force return values to plaintext. The image neither calls nor exports RPCSEC_GSS-protected RPC; no component establishes a GSS-RPC channel.",
-      "reviewed": "2026-11-13",
-      "expires": "2027-02-09",
-      "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
-    },
-    {
       "id": "CVE-2026-109908",
       "osFamily": "debian",
       "packages": [
@@ -2051,6 +1659,268 @@
       "reviewed": "2026-11-20",
       "expires": "2027-02-16",
       "disclosure": "docs/security/known-unfixed-advisories-0.9.12.md"
+    },
+    {
+      "id": "CVE-2026-107494",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "openssl",
+          "installedVersion": "3.5.9-1~deb13u1"
+        },
+        {
+          "name": "libssl3t64",
+          "installedVersion": "3.5.9-1~deb13u1"
+        },
+        {
+          "name": "openssl-provider-legacy",
+          "installedVersion": "3.5.9-1~deb13u1"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Unbounded growth of the RETIRE_CONNECTION_ID frame sending queue in OpenSSL QUIC endpoint code (CVE-2026-107494). OpenSSL is shipped as the TLS library behind the image Python, Node and curl clients and the Uvicorn TCP listener. Nothing in the image opens a QUIC connection and no UDP port is served, so the QUIC endpoint state this finding affects never exists.",
+      "reviewed": "2026-11-29",
+      "expires": "2027-03-19",
+      "disclosure": "docs/security/known-unfixed-advisories-0.14.0.md"
+    },
+    {
+      "id": "CVE-2026-124709",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "openssl",
+          "installedVersion": "3.5.9-1~deb13u1"
+        },
+        {
+          "name": "libssl3t64",
+          "installedVersion": "3.5.9-1~deb13u1"
+        },
+        {
+          "name": "openssl-provider-legacy",
+          "installedVersion": "3.5.9-1~deb13u1"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Unbounded memory retention in the OpenSSL QUIC server for rejected streams (CVE-2026-124709). The image runs no QUIC server and no QUIC client: Uvicorn serves plain TCP and every TLS client in the image speaks TCP TLS only, so the QUIC stream state this finding affects is never allocated.",
+      "reviewed": "2026-11-29",
+      "expires": "2027-03-19",
+      "disclosure": "docs/security/known-unfixed-advisories-0.14.0.md"
+    },
+    {
+      "id": "CVE-2026-34990",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libcups2t64",
+          "installedVersion": "2.4.10-3+deb13u2"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "reason": "Local race exploit in the cupsd daemon. The image installs no CUPS daemon: cups, cups-daemon and cups-bsd are absent and only the client library libcups2t64 is present, pulled in by the texlive chain. A live probe of the running API container (2026-12-04) found no cupsd binary, no cupsd process and no listener other than the Docker DNS resolver and the application uvicorn on :8000. Same package and justification as CVE-2026-34980.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140370",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Heap overflow in the ImageMagick MAC decoder. The shipped /etc/ImageMagick-7/policy.xml denies every coder except {PNG,JPEG,JPG} read-write and {EPS,PDF,PAM} read, so the MAC coder cannot be selected; the document validator magic-byte allowlist (png, jpeg, gif, webp, pdf, html, xml, latex) rejects .mac inputs before ImageMagick runs, and upload image routes use Pillow. The vulnerable decoder is unreachable from any input.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140374",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "affected",
+      "reason": "MSVG resource exhaustion in ImageMagick. The MSVG parser is compiled into libMagickCore; the shipped coder policy denies the SVG and MVG formats, closing the file-driven entry point, and the residual in-process path is bounded by the policy resource limits (memory 256MiB, map 512MiB, disk 1GiB, time 50s, 2 threads, list length 32), MAGICK_TIME_LIMIT=50, the 60-second latexmlpost timeout and the worker container memory limit. Denial of service only, bounded, on the containment pattern recorded for CVE-2026-109260. Accepted pending the upstream 7.1.2-36 fix, for which no Debian trixie build exists.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140372",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Heap over-read in the ImageMagick HEIC decoder. The shipped /etc/ImageMagick-7/policy.xml denies every coder except {PNG,JPEG,JPG} read-write and {EPS,PDF,PAM} read, so the HEIC/HEIF coder cannot be selected; the document validator magic-byte allowlist (png, jpeg, gif, webp, pdf, html, xml, latex) rejects HEIC container bytes before ImageMagick runs, and upload image routes use Pillow. The vulnerable decoder is unreachable from any input.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140373",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "affected",
+      "reason": "Heap buffer overflow in the PostScript decoder. EPS and PDF graphics reads are policy-permitted by design on the LaTeXML graphics path, so a crafted EPS or PDF document embedded in authored LaTeX can reach the decoder: this row is accepted as affected, not dispositioned away. Execution is confined to the LaTeX sandbox — MAGICK_TIME_LIMIT=50, the 60-second latexmlpost timeout, the policy resource limits (memory 256MiB, map 512MiB, disk 1GiB, 2 threads, list length 32) and the worker container memory limit — on the containment pattern recorded for CVE-2026-109260 and CVE-2026-140374. Inputs are graphics embedded in authored documents, not unauthenticated uploads. Accepted pending the upstream 7.1.2-36 fix, for which no Debian trixie build exists.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140378",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Uninitialized pointer dereference in the ImageMagick MSL decoder. MSL is entered only via an explicit msl: specifier or an MSL script file, which no application code names; the shipped coder policy denies the MSL coder (only {PNG,JPEG,JPG} read-write and {EPS,PDF,PAM} read are permitted) and the document validator magic-byte allowlist rejects other inputs before ImageMagick runs. The vulnerable decoder is unreachable from any input.",
+      "reviewed": "2026-12-04",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     }
   ]
 }

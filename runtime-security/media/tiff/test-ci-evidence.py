@@ -81,7 +81,7 @@ class ExportTest(unittest.TestCase):
                     b"# TOTAL: 109\n# PASS:  109\n# SKIP:  0\n# FAIL:  0\n# ERROR: 0\n"
                 )
             elif relative.endswith("ubuntu-source-chain.log"):
-                data = b"ubuntu_source_chain=pass releases=4\n"
+                data = b"ubuntu_source_chain=pass releases=1\n"
             elif relative.endswith("ubuntu-binary-chain.log"):
                 data = b"ubuntu_binary_chain=pass packages=1 releases=4\n"
             elif relative == "build-a/installed-console.log":
@@ -266,6 +266,8 @@ class ExportTest(unittest.TestCase):
             "security.ubuntu.com_ubuntu_dists_resolute-security_InRelease",
             "security.ubuntu.com_ubuntu_dists_resolute-security_main_binary-amd64_Packages.lz4",
             "security.ubuntu.com_ubuntu_dists_resolute-security_universe_source_Sources.lz4",
+            "snapshot.ubuntu.com_ubuntu_20261118T120000Z_dists_resolute-updates_main_source_Sources.lz4",
+            "snapshot.ubuntu.com_ubuntu_20261118T120000Z_dists_resolute-updates_InRelease",
         ]
         for name in names:
             self.put(f"provenance/apt-lists/{name}")
@@ -285,6 +287,8 @@ class ExportTest(unittest.TestCase):
             "security.ubuntu.com_ubuntu_dists_resolute-security_main_binary-arm64_Packages.lz4",
             "evil.ubuntu.com_ubuntu_dists_resolute-security_main_binary-amd64_Packages.lz4",
             "security.ubuntu.com_ubuntu_dists_resolute-updates_main_binary-amd64_Packages.lz4",
+            "snapshot.ubuntu.com_ubuntu_dists_resolute-updates_main_source_Sources.lz4",
+            "snapshot.ubuntu.com_ubuntu_20261118T12000Z_dists_resolute-updates_main_source_Sources.lz4",
         ):
             with self.subTest(name=name):
                 self.put(f"provenance/apt-lists/{name}")

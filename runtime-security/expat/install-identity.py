@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tarfile
 
-VERSION = "2.7.4-1ubuntu0.2+aelira1"
+VERSION = "2.7.4-1ubuntu0.4+aelira1"
 FILES = ("libexpat.so.1.11.2", "libexpatw.so.1.11.2")
 TRIPLETS = {"amd64": "x86_64-linux-gnu", "arm64": "aarch64-linux-gnu"}
 

@@ -19,6 +19,8 @@ from scripts.verify_final_os_packages import (
     PLACEHOLDER_PACKAGE,
     PLACEHOLDER_PROVIDES,
     RETAINED_ROOTS,
+    TLS_PLACEHOLDER_PACKAGE,
+    TLS_PLACEHOLDER_PROVIDES,
     main,
     node_trust_store_errors,
     pem_fingerprints,
@@ -31,13 +33,17 @@ LIBC = ("libc6", "", "")
 DEBCONF = ("debconf", "", "debconf-2.0")
 TEXLIVE = ("texlive-base", "libc6 (>= 2.36), debconf | debconf-2.0, xdg-utils", "")
 PLACEHOLDER = (PLACEHOLDER_PACKAGE, "", "xdg-utils")
+WWW = ("libwww-perl", "liblwp-protocol-https-perl", "")
+TLS_PLACEHOLDER = (TLS_PLACEHOLDER_PACKAGE, "", "liblwp-protocol-https-perl")
 # What dpkg lists for a package with no payload: only the root directory.
 NO_PAYLOAD = ["/."]
 
-# The shipped state: xdg-utils removed, placeholder installed in its place.
-CLEAN_RECORDS = [LIBC, TEXLIVE, DEBCONF, PLACEHOLDER]
-# The v0.9.13 state: xdg-utils purged with no placeholder.
-UNMET_RECORDS = [LIBC, TEXLIVE, DEBCONF]
+# The shipped state: xdg-utils and the Perl TLS pair removed, both
+# placeholders installed in their places.
+CLEAN_RECORDS = [LIBC, TEXLIVE, WWW, DEBCONF, PLACEHOLDER, TLS_PLACEHOLDER]
+# A state with both placeholders absent: every placeholdered dependency is
+# unmet.
+UNMET_RECORDS = [LIBC, TEXLIVE, WWW, DEBCONF]
 
 
 def _validate(
@@ -48,12 +54,15 @@ def _validate(
 ):
     present = installed or set()
     paths = executables or {}
-    owned = files or {PLACEHOLDER_PACKAGE: NO_PAYLOAD}
+    owned = files or {
+        PLACEHOLDER_PACKAGE: NO_PAYLOAD,
+        TLS_PLACEHOLDER_PACKAGE: NO_PAYLOAD,
+    }
     return validate(
         installed=lambda name: name in present,
         executable=paths.get,
         records=lambda: records,
-        files=lambda name: owned[name],
+        files=lambda name: owned.get(name, NO_PAYLOAD),
     )
 
 
@@ -62,7 +71,13 @@ def test_absent_package_state_is_accepted() -> None:
 
 
 def test_removed_packages_and_executables_are_pinned() -> None:
-    assert ABSENT_PACKAGES == ("xdg-utils", "libxml2-utils", *DEBIAN_FFMPEG_PACKAGES)
+    assert ABSENT_PACKAGES == (
+        "xdg-utils",
+        "libxml2-utils",
+        "libio-socket-ssl-perl",
+        "liblwp-protocol-https-perl",
+        *DEBIAN_FFMPEG_PACKAGES,
+    )
     assert set(DEBIAN_FFMPEG_PACKAGES) == {
         "ffmpeg",
         "libavcodec61",
@@ -83,8 +98,11 @@ def test_removed_packages_and_executables_are_pinned() -> None:
 def test_placeholder_contract_is_pinned() -> None:
     assert PLACEHOLDER_PACKAGE == "aelira-xdg-utils-absent"
     assert PLACEHOLDER_PROVIDES == ("xdg-utils",)
-    # A scanner that matches the removed package by name must not match this.
+    assert TLS_PLACEHOLDER_PACKAGE == "aelira-perl-tls-absent"
+    assert TLS_PLACEHOLDER_PROVIDES == ("liblwp-protocol-https-perl",)
+    # A scanner that matches a removed package by name must not match either.
     assert PLACEHOLDER_PACKAGE not in ABSENT_PACKAGES
+    assert TLS_PLACEHOLDER_PACKAGE not in ABSENT_PACKAGES
 
 
 def test_each_reintroduced_package_is_reported() -> None:
@@ -114,10 +132,14 @@ def test_real_xdg_utils_fails_in_place_of_the_placeholder() -> None:
     # The v0.9.12 layout satisfied texlive-base with the real package.
     records = [*UNMET_RECORDS, ("xdg-utils", "", "")]
 
-    assert unmet_dependencies(records) == set()
+    assert unmet_dependencies(records) == {
+        ("libwww-perl", "liblwp-protocol-https-perl")
+    }
     assert _validate(installed={"xdg-utils"}, records=records) == [
         "package must be absent: xdg-utils",
         f"placeholder must be installed: {PLACEHOLDER_PACKAGE}",
+        f"placeholder must be installed: {TLS_PLACEHOLDER_PACKAGE}",
+        "unmet dependency: libwww-perl needs liblwp-protocol-https-perl",
     ]
 
 
@@ -128,7 +150,10 @@ def test_each_reintroduced_executable_is_reported() -> None:
 
 
 def test_placeholder_satisfies_the_texlive_base_dependency() -> None:
-    assert unmet_dependencies(UNMET_RECORDS) == {("texlive-base", "xdg-utils")}
+    assert unmet_dependencies(UNMET_RECORDS) == {
+        ("texlive-base", "xdg-utils"),
+        ("libwww-perl", "liblwp-protocol-https-perl"),
+    }
     assert unmet_dependencies(CLEAN_RECORDS) == set()
     assert _validate(records=CLEAN_RECORDS) == []
 
@@ -141,6 +166,8 @@ def test_unmet_texlive_base_dependency_is_now_rejected() -> None:
     assert "unmet dependency: texlive-base needs xdg-utils" in errors
     assert errors == [
         f"placeholder must be installed: {PLACEHOLDER_PACKAGE}",
+        f"placeholder must be installed: {TLS_PLACEHOLDER_PACKAGE}",
+        "unmet dependency: libwww-perl needs liblwp-protocol-https-perl",
         "unmet dependency: texlive-base needs xdg-utils",
     ]
 
@@ -166,7 +193,14 @@ def test_placeholder_that_ships_a_file_is_rejected() -> None:
 
 
 def test_placeholder_that_provides_more_than_xdg_utils_is_rejected() -> None:
-    records = [LIBC, TEXLIVE, DEBCONF, (PLACEHOLDER_PACKAGE, "", "xdg-utils, mailx")]
+    records = [
+        LIBC,
+        TEXLIVE,
+        WWW,
+        DEBCONF,
+        (PLACEHOLDER_PACKAGE, "", "xdg-utils, mailx"),
+        TLS_PLACEHOLDER,
+    ]
 
     assert _validate(records=records) == [
         "placeholder must provide exactly xdg-utils: "
@@ -175,7 +209,14 @@ def test_placeholder_that_provides_more_than_xdg_utils_is_rejected() -> None:
 
 
 def test_placeholder_that_provides_something_else_is_rejected() -> None:
-    records = [LIBC, TEXLIVE, DEBCONF, (PLACEHOLDER_PACKAGE, "", "xdg-email")]
+    records = [
+        LIBC,
+        TEXLIVE,
+        WWW,
+        DEBCONF,
+        (PLACEHOLDER_PACKAGE, "", "xdg-email"),
+        TLS_PLACEHOLDER,
+    ]
 
     assert _validate(records=records) == [
         "placeholder must provide exactly xdg-utils: "
@@ -188,8 +229,10 @@ def test_placeholder_with_a_versioned_provide_is_rejected() -> None:
     records = [
         LIBC,
         TEXLIVE,
+        WWW,
         DEBCONF,
         (PLACEHOLDER_PACKAGE, "", "xdg-utils (= 1.0)"),
+        TLS_PLACEHOLDER,
     ]
 
     assert _validate(records=records) == [
@@ -199,7 +242,13 @@ def test_placeholder_with_a_versioned_provide_is_rejected() -> None:
 
 
 def test_placeholder_that_provides_nothing_is_rejected() -> None:
-    records = [LIBC, TEXLIVE, DEBCONF, (PLACEHOLDER_PACKAGE, "", "")]
+    records = [
+        LIBC,
+        TEXLIVE,
+        DEBCONF,
+        (PLACEHOLDER_PACKAGE, "", ""),
+        TLS_PLACEHOLDER,
+    ]
 
     assert _validate(records=records) == [
         "placeholder must provide exactly xdg-utils: "
@@ -701,3 +750,29 @@ def test_node_that_cannot_run_fails_closed() -> None:
 
     assert len(errors) == 1
     assert errors[0].startswith("node trust store: unable to read")
+
+
+def test_purged_perl_tls_packages_are_reported() -> None:
+    assert _validate(installed={"libio-socket-ssl-perl"}) == [
+        "package must be absent: libio-socket-ssl-perl"
+    ]
+    assert _validate(installed={"liblwp-protocol-https-perl"}) == [
+        "package must be absent: liblwp-protocol-https-perl"
+    ]
+
+
+def test_tls_placeholder_that_provides_the_tls_package_is_rejected() -> None:
+    records = [
+        LIBC,
+        TEXLIVE,
+        WWW,
+        DEBCONF,
+        PLACEHOLDER,
+        (TLS_PLACEHOLDER_PACKAGE, "", "libio-socket-ssl-perl"),
+    ]
+
+    assert _validate(records=records) == [
+        "placeholder must provide exactly liblwp-protocol-https-perl: "
+        f"{TLS_PLACEHOLDER_PACKAGE} provides libio-socket-ssl-perl",
+        "unmet dependency: libwww-perl needs liblwp-protocol-https-perl",
+    ]

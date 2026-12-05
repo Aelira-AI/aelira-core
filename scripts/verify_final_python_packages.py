@@ -300,7 +300,7 @@ def run_ldd(extension: Path) -> str:
     ).stdout
 
 
-EXPAT_DEBIAN_VERSION = "2.9.0-1~deb13u1"
+EXPAT_DEBIAN_VERSION = "2.9.0-1~deb13u1+aelira1"
 EXPAT_REPORTED_VERSION = "expat_2.9.0"
 
 

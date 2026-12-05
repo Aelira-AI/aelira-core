@@ -1,0 +1,49 @@
+# Known unfixed advisories in v0.15.0
+
+The v0.15.0 API image is built on Debian 13. The image scanner reports the
+advisories below as HIGH with no fixed version available in Debian trixie,
+and none can be resolved by updating packages inside the pinned image. Each
+is reviewed, recorded here, and accepted by the release gate only while its
+review is current (`.trivy-unfixed-dispositions.json`, reviewed 2026-12-04,
+review window closing 2027-02-02). All of them remain visible in the
+published scan reports.
+
+## ImageMagick (7.1.1.43+dfsg1-1+deb13u14)
+
+Upstream fixed all five advisories in 7.1.2-36. Debian trixie ships 7.1.1.43,
+its tracker lists the source package as affected with no fixed version, and
+no DSA exists. Issue [1078](https://github.com/Aelira-AI/aelira-core/issues/1078)
+tracks the upgrade and closes when a Debian trixie build carrying 7.1.2-36
+or later is available to the pinned snapshot.
+
+ImageMagick runs only inside LaTeXML's `latexmlpost`, on graphics embedded in
+authored LaTeX. The shipped `/etc/ImageMagick-7/policy.xml` denies every
+coder except `{PNG,JPEG,JPG}` read-write and `{EPS,PDF,PAM}` read, and the
+document validator's magic-byte allowlist (png, jpeg, gif, webp, pdf, html,
+xml, latex) rejects other inputs before ImageMagick is invoked; upload
+routes that handle images use Pillow, not ImageMagick.
+
+| CVE | Packages | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-140370 | `imagemagick`, `imagemagick-7-common`, `imagemagick-7.q16`, `libimage-magick-perl`, `libimage-magick-q16-perl`, `libmagickcore-7.q16-10`, `libmagickwand-7.q16-10` | Not affected — `vulnerable_code_not_in_execute_path` | Heap overflow in the MAC (MacroImage) decoder. The MAC coder is denied by the shipped policy; `.mac` bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, and no application code names the MAC format. The vulnerable decoder cannot be entered. |
+| CVE-2026-140374 | the same seven packages | Affected — resource-limit containment | MSVG resource exhaustion. The MSVG parser is compiled into `libMagickCore`, so no policy denies the code's presence; the policy does deny the SVG/MVG coders, closing the file-driven entry point. Residual exposure is bounded by in-policy resource limits — memory 256MiB, map 512MiB, disk 1GiB, time 50s, 2 threads, list length 32 — `MAGICK_TIME_LIMIT=50`, the 60-second `latexmlpost` timeout, and the worker container's memory limit. Denial of service only, no integrity or confidentiality impact; accepted pending the 7.1.2-36 upgrade, on the containment pattern recorded for CVE-2026-109260. |
+| CVE-2026-140372 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Heap over-read in the HEIC decoder. The HEIC/HEIF coder is denied by the shipped policy and HEIC container bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered. |
+| CVE-2026-140373 | the same seven packages | Affected — sandbox containment | Heap overflow in the PostScript decoder. `EPS` and `PDF` reads are policy-permitted by design on the LaTeXML graphics path, so the decoder is reachable from crafted authored documents; execution is confined to the LaTeX sandbox (`MAGICK_TIME_LIMIT=50`, the 60-second `latexmlpost` timeout, the policy resource limits above, and the worker container memory limit), on the containment pattern recorded for CVE-2026-109260 and CVE-2026-140374. Accepted pending the 7.1.2-36 upgrade. |
+| CVE-2026-140378 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Uninitialized pointer dereference in the MSL decoder. MSL is entered only through an explicit `msl:` specifier or script file, which no application code names; the shipped policy denies the coder and the magic-byte allowlist rejects other inputs before ImageMagick runs. |
+
+## cups (`libcups2t64` 2.4.10-3+deb13u2)
+
+| CVE | Package | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-34990 | `libcups2t64` | Not affected — `vulnerable_code_not_present` | Local race exploit in the `cupsd` daemon. The image installs no CUPS daemon: `cups`, `cups-daemon` and `cups-bsd` are absent and only the client library `libcups2t64` is present, pulled in by the texlive chain. A live probe of the running API container (2026-12-04) found no `cupsd` binary on `PATH`, no `cupsd` process, and no listener other than the Docker DNS resolver and the application's uvicorn on `:8000`. Same package and justification as CVE-2026-34980 in the [0.9.12 advisories](known-unfixed-advisories-0.9.12.md). Issue [1080](https://github.com/Aelira-AI/aelira-core/issues/1080) tracks a fixed Debian trixie upload; the upstream CUPS fix version was not re-verified during this review and is deliberately not cited. |
+
+## Expat rebuild re-pins four sibling rows
+
+The rebuild recorded in the [0.15.0 backport document](debian-backports-0.15.0.md)
+moves installed `libexpat1` to `2.9.0-1~deb13u1+aelira1`. The four existing
+not-affected dispositions for `libexpat1` (CVE-2026-113351, CVE-2026-115506,
+CVE-2026-117610, CVE-2026-118370, reviewed in the
+[0.9.12 advisories](known-unfixed-advisories-0.9.12.md)) keep their
+justifications unchanged and re-pin in place to the rebuilt version. CVE-2026-137992 itself leaves this
+document's scope: the rebuild gives it a receipt-bound fix, so the scanner
+reports it Patched.

@@ -53,6 +53,9 @@
   },
   "overrides": {
     "@humanfs/node": "0.16.8",
-    "minimatch": "^11.0.3"
+    "minimatch": "^11.0.10",
+    "eslint": {
+      "cross-spawn": "^7.1.0"
+    }
   }
 }

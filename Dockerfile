@@ -25,7 +25,7 @@
 #      architectures, and require the Get lines to come from
 #      snapshot.debian.org with the same versions.
 # See docs/DEPENDENCIES.md ("apt snapshot pinning").
-ARG APT_SNAPSHOT=20261113T203523Z
+ARG APT_SNAPSHOT=20261128T000000Z
 
 # CI passes its cache of pinned build inputs as this named context
 # (--build-context build-inputs=DIR). Without it the stage is empty and each
@@ -33,9 +33,10 @@ ARG APT_SNAPSHOT=20261113T203523Z
 # accept only bytes that match the pinned SHA-256; see docs/RELEASE_INTEGRITY.md.
 FROM scratch AS build-inputs
 
-# Rebuild Debian's libxml2, libX11 and libXrender from their pinned
+# Rebuild Debian's libxml2, libX11, libXrender and Expat from their pinned
 # trixie source packages with reviewed security patches. See
-# docs/security/debian-backports-0.10.0.md. These stages never ship. The
+# docs/security/debian-backports-0.10.0.md and, for Expat,
+# docs/security/debian-backports-0.15.0.md. These stages never ship. The
 # zlib rebuild was retired when Debian shipped its own fix; see
 # docs/security/debian-backports-0.13.0.md.
 FROM debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d765c46aea49f11f AS debian-backport-builder
@@ -64,6 +65,11 @@ FROM debian-backport-builder AS libxrender-backport
 COPY docker/debian-backports/libxrender/ /tmp/debian-backports/libxrender/
 RUN BACKPORT_INSTALL_BUILD_DEPS=1 sh /tmp/debian-backports/build-backport.sh \
     /tmp/debian-backports/libxrender /out/libxrender
+
+FROM debian-backport-builder AS expat-backport
+COPY docker/debian-backports/expat/ /tmp/debian-backports/expat/
+RUN BACKPORT_INSTALL_BUILD_DEPS=1 sh /tmp/debian-backports/build-backport.sh \
+    /tmp/debian-backports/expat /out/expat
 
 # Stage 1: Builder
 FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 AS builder
@@ -202,6 +208,13 @@ FROM debian:trixie-slim@sha256:a29215f6a35e51e22adffa17f89e9d2ef06214e64a2bad10d
 
 ARG SOURCE_DATE_EPOCH=0
 ARG EXPAT_DEB_VERSION=2.9.0-1~deb13u1
+# libexpat1 first enters the image in this stage, so the rebuild from
+# docker/debian-backports/expat replaces it inside this same RUN, before
+# the layer that first installs it commits: no shipped layer ever holds
+# the unpatched library. The runtime stage re-verifies the same receipt
+# alongside the other three rebuilds.
+COPY --from=expat-backport /out/ /tmp/debian-backports/
+COPY docker/debian-backports/install-backports.sh /tmp/debian-backports/
 ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin \
     PYTHON_VERSION=3.14.8 \
     PYTHON_SHA256=c2215904f02b175596dc49351585104f4bc20341e1c47378b26a2c274360ce73
@@ -213,6 +226,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libffi8 libgdbm6t64 liblzma5 libncursesw6 libreadline8t64 \
     libsqlite3-0 libssl3t64 libtinfo6 libuuid1 libzstd1 zlib1g \
     libexpat1=${EXPAT_DEB_VERSION} \
+    && sh /tmp/debian-backports/install-backports.sh runtime \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/* \
     && rm -f /var/log/dpkg.log /var/log/alternatives.log \
         /etc/machine-id /var/lib/dbus/machine-id /var/cache/ldconfig/aux-cache
@@ -226,9 +240,11 @@ FROM python-expat-base AS runtime
 # Runtime apt resolves from one fixed Debian snapshot, the stamp declared by
 # the global ARG APT_SNAPSHOT at the top of this file. Every package version
 # this stage installs stays installable byte-for-byte at that stamp, so the
-# image can be rebuilt from the same inputs years later, and the six existing
-# version pins (libdav1d7, libmp3lame0, libvorbis0a, libvorbisenc2, libogg0
-# and libexpat1) can no longer be silently invalidated by a mirror refresh.
+# image can be rebuilt from the same inputs years later, and the twelve existing
+# version pins (libdav1d7, libmp3lame0, libvorbis0a, libvorbisenc2, libogg0,
+# libexpat1, libgssapi-krb5-2, libk5crypto3, libkrb5-3, libkrb5support0,
+# libgpgme11t64 and libgpgmepp6t64) can no longer be silently
+# invalidated by a mirror refresh.
 # The base image's sources file is replaced outright; it points at live
 # mirrors and carries a commented-out older snapshot that is stale here.
 # Snapshot archives publish short Valid-Until headers, so these stanzas waive
@@ -259,6 +275,7 @@ RUN printf '%s\n' \
 COPY --from=libxml2-backport /out/ /tmp/debian-backports/
 COPY --from=libx11-backport /out/ /tmp/debian-backports/
 COPY --from=libxrender-backport /out/ /tmp/debian-backports/
+COPY --from=expat-backport /out/ /tmp/debian-backports/
 COPY docker/debian-backports/install-backports.sh /tmp/debian-backports/
 COPY requirements.txt /app/requirements.txt
 COPY scripts/verify_final_python_packages.py /app/scripts/verify_final_python_packages.py
@@ -283,6 +300,17 @@ RUN export SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" FORCE_SOURCE_DATE=1 \
     curl \
     # The Pa11y runtime's Node 26 binary links libatomic.so.1.
     libatomic1 \
+    # Transitive dependencies pinned to the Debian-fixed versions the
+    # refreshed snapshot selects: the krb5 libraries arrive through the
+    # curl/GnuTLS chain, the gpgme libraries through poppler PDF signature
+    # support. The explicit pins fail the build if the archive ever stops
+    # offering the fixed versions.
+    libgssapi-krb5-2=1.21.3-5+deb13u2 \
+    libk5crypto3=1.21.3-5+deb13u2 \
+    libkrb5-3=1.21.3-5+deb13u2 \
+    libkrb5support0=1.21.3-5+deb13u2 \
+    libgpgme11t64=1.24.2-3+deb13u1 \
+    libgpgmepp6t64=1.24.2-3+deb13u1 \
     # Playwright Chromium dependencies
     libnss3 \
     libnspr4 \
@@ -366,6 +394,32 @@ RUN export SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" FORCE_SOURCE_DATE=1 \
     && dpkg-deb --root-owner-group --build /tmp/aelira-xdg-utils-absent /tmp/aelira-xdg-utils-absent.deb \
     && dpkg --install /tmp/aelira-xdg-utils-absent.deb \
     && rm -rf /tmp/aelira-xdg-utils-absent /tmp/aelira-xdg-utils-absent.deb \
+    # CVE-2026-129892 rides in through latexml -> libwww-perl ->
+    # liblwp-protocol-https-perl -> libio-socket-ssl-perl, and the pinned
+    # snapshot has no fixed version of libio-socket-ssl-perl. Nothing in the
+    # image makes an outbound TLS request from Perl: LaTeXML resolves its
+    # resources locally and no shipped code calls LWP. Purge both Perl TLS
+    # packages, then satisfy the one remaining edge -- libwww-perl depends on
+    # liblwp-protocol-https-perl -- with an empty Provides package, mirroring
+    # the xdg-utils removal above. The stand-in's name matches neither purged
+    # package, so no scanner inventories them.
+    # scripts/verify_final_os_packages.py pins both absences and the stand-in's
+    # contract at the end of this build.
+    && dpkg --purge --force-depends libio-socket-ssl-perl liblwp-protocol-https-perl \
+    && mkdir -p -m 0755 /tmp/aelira-perl-tls-absent/DEBIAN \
+    && printf '%s\n' \
+        'Package: aelira-perl-tls-absent' \
+        'Version: 1.0' \
+        'Architecture: all' \
+        'Maintainer: Aelira container image build' \
+        'Provides: liblwp-protocol-https-perl' \
+        'Description: empty stand-in for the removed liblwp-protocol-https-perl' \
+        ' Satisfies the dependency that libwww-perl declares on' \
+        ' liblwp-protocol-https-perl without shipping Perl TLS.' \
+        > /tmp/aelira-perl-tls-absent/DEBIAN/control \
+    && dpkg-deb --root-owner-group --build /tmp/aelira-perl-tls-absent /tmp/aelira-perl-tls-absent.deb \
+    && dpkg --install /tmp/aelira-perl-tls-absent.deb \
+    && rm -rf /tmp/aelira-perl-tls-absent /tmp/aelira-perl-tls-absent.deb \
     && rm -rf /var/lib/apt/lists/* /var/cache/fontconfig/* /var/log/apt/* \
     && rm -f /etc/machine-id /var/lib/dbus/machine-id \
         /var/cache/ldconfig/aux-cache /var/lib/texmf/ls-R \

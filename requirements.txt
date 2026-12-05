@@ -77,6 +77,7 @@ ollama==0.6.3
 onnxruntime==1.32.0
 opencv-python==5.0.0.93
 openpyxl==3.1.5
+opentelemetry-api==1.45.3  # pinned: fastapi 0.163.2 telemetry calls the pre-1.46 _logs factory; remove when fastapi supports opentelemetry-api 1.46+
 packaging==26.3
 pathvalidate==3.3.1
 pcodedmp==1.2.6
