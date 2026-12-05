@@ -20,6 +20,8 @@ def init_worker_sentry(settings: Any) -> bool:
     import sentry_sdk
     from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
+    from src.monitoring.sentry_data_collection import PII_SAFE_DATA_COLLECTION
+
     sentry_sdk.init(
         dsn=dsn,
         environment=os.getenv("SENTRY_ENVIRONMENT", settings.env),
@@ -27,7 +29,13 @@ def init_worker_sentry(settings: Any) -> bool:
             os.getenv("SENTRY_RELEASE") or f"aelira-backend@{settings.api_version}"
         ),
         integrations=[SqlalchemyIntegration()],
-        send_default_pii=False,
+        # Don't send PII to Sentry: sentry-sdk 3.x removed send_default_pii
+        # and its data_collection defaults are more permissive, so pin the
+        # explicit PII-safe map (shared with the API init in src/api/main.py).
+        data_collection=PII_SAFE_DATA_COLLECTION,
+        # 3.x flipped attach_stacktrace to True; keep the deterministic 2.x
+        # behavior so worker capture_message events stay lean.
+        attach_stacktrace=False,
     )
     sentry_sdk.set_tag("service", "worker")
     logger.info(

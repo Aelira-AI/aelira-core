@@ -119,6 +119,8 @@ if sentry_dsn:
     from sentry_sdk.integrations.fastapi import FastApiIntegration
     from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
+    from src.monitoring.sentry_data_collection import PII_SAFE_DATA_COLLECTION
+
     sentry_traces_sample_rate = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1"))
 
     # Constant, uninteresting traffic: uptime probes and metrics scrapes.
@@ -141,13 +143,27 @@ if sentry_dsn:
         # Tie issues and session health to a deploy. Override SENTRY_RELEASE
         # per deploy (e.g. with the git SHA) for commit-level resolution.
         release=os.getenv("SENTRY_RELEASE") or f"aelira-backend@{settings.api_version}",
-        profiles_sample_rate=float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1")),
+        # 3.x removed profiles_sample_rate (transactional profiling is gone).
+        # Official replacement: continuous profiling with the same env-driven
+        # rate, tied to the trace lifecycle.
+        profile_session_sample_rate=float(
+            os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1")
+        ),
+        profile_lifecycle="trace",
         integrations=[
-            FastApiIntegration(transaction_style="endpoint"),
+            # 3.x removed the transaction_style option; endpoint-based
+            # transaction naming is now the only behavior (our explicit
+            # 2.x choice), so nothing is configurable or lost here.
+            FastApiIntegration(),
             SqlalchemyIntegration(),
         ],
-        # Don't send PII to Sentry
-        send_default_pii=False,
+        # Don't send PII to Sentry: sentry-sdk 3.x removed send_default_pii
+        # and its data_collection defaults are more permissive, so pin the
+        # explicit PII-safe map (shared with the worker init).
+        data_collection=PII_SAFE_DATA_COLLECTION,
+        # 3.x flipped attach_stacktrace to True; keep the deterministic 2.x
+        # behavior pinned explicitly instead of trusting SDK defaults.
+        attach_stacktrace=False,
         traces_sampler=_traces_sampler,
     )
     logger.info(
