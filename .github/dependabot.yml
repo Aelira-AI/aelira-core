@@ -13,6 +13,11 @@ updates:
       - dependency-name: "pydantic-core"
       - dependency-name: "mpmath"
         versions: [">=1.4"]
+      # Held below 1.46 by the requirements.txt pin pending fastapi support:
+      # 1.46.0 removed the _logs/_internal.get_logger factory shape that
+      # fastapi 0.163.2 telemetry calls positionally (pin merged via PR
+      # #1088). Remove this entry once fastapi supports 1.46+.
+      - dependency-name: "opentelemetry-api"
       # Held pending security and integrity reviews; remove each entry when
       # its review closes. Tracked in issue #755 and the consumer fixture
       # integrity baseline (issue #984).
