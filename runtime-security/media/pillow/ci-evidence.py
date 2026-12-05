@@ -22,7 +22,7 @@ from strict_json import load
 
 MAX_FILE = 128 * 1024 * 1024
 MAX_TOTAL = 768 * 1024 * 1024
-MAX_COUNT = 300
+MAX_COUNT = 448  # 304-entry evidence set 2026-12-05 + 48% headroom
 HEX40 = re.compile(r"[a-f0-9]{40}")
 HEX64 = re.compile(r"[a-f0-9]{64}")
 DEB = re.compile(r"[a-z0-9][a-z0-9+.-]*_[A-Za-z0-9%+.:~_-]+_(?:all|amd64|arm64)\.deb")
