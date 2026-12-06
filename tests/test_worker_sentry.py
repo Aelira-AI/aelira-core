@@ -28,8 +28,62 @@ def test_worker_sentry_is_optional_and_uses_bounded_configuration(
     assert initialize.call_args.kwargs["dsn"] == "https://public@example.invalid/1"
     assert initialize.call_args.kwargs["environment"] == "production"
     assert initialize.call_args.kwargs["release"] == "aelira-backend@test-release"
-    assert initialize.call_args.kwargs["send_default_pii"] is False
+    assert "send_default_pii" not in initialize.call_args.kwargs
+    data_collection = initialize.call_args.kwargs["data_collection"]
+    assert data_collection["user_info"] is False
+    assert data_collection["http_bodies"] == []
+    assert initialize.call_args.kwargs["attach_stacktrace"] is False
     set_tag.assert_called_once_with("service", "worker")
+
+
+def test_worker_sentry_init_is_a_pii_posture_tripwire(monkeypatch) -> None:
+    """Guard the explicit PII-safe posture against sentry-sdk 3.x defaults.
+
+    sentry-sdk 3.0 removed send_default_pii (passing it now raises
+    TypeError) and made data_collection defaults more permissive than the
+    old send_default_pii=False, so this asserts the init call omits the
+    removed option, pins user_info off / http_bodies empty, and that the
+    map validates against the installed 3.x SDK resolver.
+    """
+    from src.monitoring.worker_sentry import init_worker_sentry
+
+    initialize = MagicMock()
+    monkeypatch.setattr("sentry_sdk.init", initialize)
+    monkeypatch.setenv("SENTRY_DSN", "https://public@example.invalid/1")
+
+    assert init_worker_sentry(SimpleNamespace(env="test", api_version="0.9.7")) is True
+
+    kwargs = initialize.call_args.kwargs
+    assert "send_default_pii" not in kwargs
+    assert kwargs["attach_stacktrace"] is False
+    data_collection = kwargs["data_collection"]
+    assert data_collection["user_info"] is False
+    assert data_collection["http_bodies"] == []
+    assert data_collection["database_query_data"] is False
+
+    # The map must be accepted by the installed 3.x SDK and resolve to the
+    # same PII-safe posture (fails if a key drifts out of the option surface).
+    from sentry_sdk.data_collection import _resolve_data_collection
+
+    resolved = _resolve_data_collection({"data_collection": data_collection})
+    assert resolved["user_info"] is False
+    assert resolved["http_bodies"] == []
+    assert resolved["database_query_data"] is False
+    assert resolved["queues"] is False
+    assert resolved["http_headers"] == {
+        "request": {
+            "mode": "denylist",
+            "terms": ["forwarded", "-ip", "remote-", "via", "-user"],
+        }
+    }
+
+    # The API init shares the same constant: no init site may revive the
+    # removed send_default_pii option.
+    from pathlib import Path
+
+    main_src = (Path(__file__).resolve().parents[1] / "src/api/main.py").read_text()
+    assert "send_default_pii=" not in main_src  # kwarg form, not the prose
+    assert "data_collection=PII_SAFE_DATA_COLLECTION" in main_src
 
 
 def test_terminal_job_failure_event_is_bounded_and_tenant_safe(monkeypatch) -> None:
