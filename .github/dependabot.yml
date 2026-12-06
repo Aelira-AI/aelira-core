@@ -35,6 +35,8 @@ updates:
       # trips the image baseline assertion LIBXML_VERSION >= (2, 15, 4)
       # (issue #1106). Remove this entry once #1106 lands.
       - dependency-name: "lxml"
+      # Held at 5.0.0.93 while the Dockerfile globs the custom headless wheel by exact version: PyPI 5.1.0.95 wheels need libGL.so.1 absent from the base image (#1108). Remove this entry once #1108 lands.
+      - dependency-name: "opencv-python"
     groups:
       pip-minor-patch:
         applies-to: version-updates

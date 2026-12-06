@@ -75,7 +75,7 @@ olefile==0.47
 oletools==0.60.2
 ollama==0.6.4
 onnxruntime==1.32.0
-opencv-python==5.1.0.95
+opencv-python==5.0.0.93  # held: custom headless wheel glob opencv_python-5.0.0.93-*, PyPI wheel needs libGL (#1108)
 openpyxl==3.1.5
 opentelemetry-api==1.45.3  # pinned: fastapi 0.163.2 telemetry calls the pre-1.46 _logs factory; remove when fastapi supports opentelemetry-api 1.46+
 packaging==26.4
