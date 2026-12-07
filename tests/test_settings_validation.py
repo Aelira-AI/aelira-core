@@ -9,6 +9,7 @@ ambient env vars (DATABASE_URL, JWT_SECRET, ...) happen to be set in the
 runner.
 """
 
+import base64
 import logging
 
 import pytest
@@ -260,3 +261,61 @@ class TestBlackboardOAuthAllowlistValidation:
         )
 
         assert settings.blackboard_oauth_allowed_origins == ""
+
+
+class TestSessionReplayEncryptionKeyValidation:
+    """#1113: cryptography 51.x parses Fernet keys with the strict Rust
+    implementation and rejects the standard-base64 '+' and '/' characters
+    that 'openssl rand -base64' emits. settings.py checks the alphabet
+    itself before calling Fernet(), so the startup error names the URL-safe
+    base64 requirement identically whether the pinned cryptography is the
+    lenient 50.x or the strict 51.x parser."""
+
+    # 32 raw bytes are the correct Fernet key length, so the only reason
+    # these fail Fernet validation is the alphabet — exactly the openssl
+    # rand -base64 failure mode from the issue.
+    STD_B64_SLASH_KEY = base64.b64encode(b"\xff" * 32).decode()
+    STD_B64_PLUS_KEY = base64.b64encode(b"\xf8\x00\x00" * 10 + b"\xf8\x00").decode()
+
+    @staticmethod
+    def _kwargs(env, replay_value):
+        kwargs = _base_kwargs(env=env)
+        kwargs["session_replay_encryption_key"] = replay_value
+        return kwargs
+
+    @pytest.mark.parametrize("env", ["staging", "production"])
+    @pytest.mark.parametrize(
+        "replay_value",
+        [STD_B64_SLASH_KEY, STD_B64_PLUS_KEY],
+        ids=["standard-b64-slash", "standard-b64-plus"],
+    )
+    def test_standard_base64_key_names_urlsafe_requirement(self, env, replay_value):
+        assert "/" in replay_value or "+" in replay_value
+        with pytest.raises(
+            ValueError, match=r"SESSION_REPLAY_ENCRYPTION_KEY contains standard-base64"
+        ):
+            Settings(**self._kwargs(env, replay_value))
+
+    @pytest.mark.parametrize("env", ["staging", "production"])
+    def test_standard_base64_error_names_generator(self, env):
+        with pytest.raises(ValueError, match=r"Fernet\.generate_key\(\)"):
+            Settings(**self._kwargs(env, self.STD_B64_SLASH_KEY))
+
+    @pytest.mark.parametrize("env", ["staging", "production"])
+    def test_urlsafe_fernet_key_passes(self, env, monkeypatch):
+        monkeypatch.delenv("CANVAS_OAUTH_CLIENT_ID", raising=False)
+        monkeypatch.delenv("CANVAS_OAUTH_CLIENT_SECRET", raising=False)
+        monkeypatch.delenv("BLACKBOARD_OAUTH_CLIENT_ID", raising=False)
+        monkeypatch.delenv("BLACKBOARD_OAUTH_CLIENT_SECRET", raising=False)
+        generated = Fernet.generate_key().decode()
+
+        settings = Settings(**self._kwargs(env, generated))
+
+        assert settings.session_replay_encryption_key == generated
+
+    def test_non_fernet_key_error_names_urlsafe_requirement(self):
+        """Anything else Fernet rejects (wrong length, garbage) must also
+        point at the URL-safe base64 / Fernet.generate_key() requirement,
+        not just re-raise the parser's opaque message."""
+        with pytest.raises(ValueError, match=r"URL-safe base64"):
+            Settings(**self._kwargs("production", "not-a-fernet-key"))

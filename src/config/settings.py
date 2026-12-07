@@ -750,14 +750,39 @@ class Settings(BaseSettings):
                 )
 
         if self.env.lower() in {"staging", "production"}:
+            # #1113: check the alphabet ourselves before handing the key to
+            # Fernet. cryptography 50.x decoded keys with the lenient
+            # Python urlsafe_b64decode (standard-base64 '+' and '/'
+            # slipped through); 51.x parses with the strict Rust
+            # implementation and rejects them outright. Naming the
+            # requirement here keeps the startup error identical and
+            # actionable on either parser — an openssl-generated key would
+            # otherwise boot fine today and fail opaquely the moment the
+            # pin moves to 51.x.
+            replay_key = self.session_replay_encryption_key
+            if any(char in replay_key for char in ("+", "/")):
+                raise ValueError(
+                    "SESSION_REPLAY_ENCRYPTION_KEY contains standard-base64 "
+                    "characters ('+' or '/'), which are not valid in a Fernet "
+                    "key. Fernet keys must use the URL-safe base64 alphabet as "
+                    "produced by cryptography's Fernet.generate_key(); values "
+                    "from 'openssl rand -base64' are standard base64 and are "
+                    "rejected outright by cryptography 51.x. Generate one "
+                    'with: python -c "from cryptography.fernet import Fernet; '
+                    'print(Fernet.generate_key().decode())"'
+                )
             try:
                 from cryptography.fernet import Fernet
 
-                Fernet(self.session_replay_encryption_key.encode("ascii"))
+                Fernet(replay_key.encode("ascii"))
             except Exception as exc:
                 raise ValueError(
                     "SESSION_REPLAY_ENCRYPTION_KEY must be a valid Fernet key "
-                    "in staging and production"
+                    "in staging and production. Fernet keys are URL-safe "
+                    "base64 as produced by cryptography's "
+                    "Fernet.generate_key(): "
+                    'python -c "from cryptography.fernet import Fernet; '
+                    'print(Fernet.generate_key().decode())"'
                 ) from exc
 
         if not self.smtp_host:
