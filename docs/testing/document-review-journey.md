@@ -47,12 +47,18 @@ docker build -t aelira-document-test .
 export STACK_API_IMAGE=aelira-document-test
 export STACK_JWT_SECRET="$(openssl rand -hex 48)"
 export STACK_ENCRYPTION_KEY="$(openssl rand -base64 32)"
-export STACK_REPLAY_KEY="$(openssl rand -base64 32)"
+export STACK_REPLAY_KEY="$(python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")"
 docker compose -p aelira-document-test -f tests/document-stack.compose.yml up -d --wait
 node --experimental-strip-types scripts/verify_document_stack.ts
 node --experimental-strip-types scripts/verify_latex_corpus_compilation.ts
 docker compose -p aelira-document-test -f tests/document-stack.compose.yml stop
 ```
+
+`STACK_REPLAY_KEY` becomes the stack's `SESSION_REPLAY_ENCRYPTION_KEY`, which the
+API validates as a Fernet key at startup: cryptography 51.x and later parse Fernet
+keys with the strict Rust implementation and require URL-safe base64, so generate
+it with `Fernet.generate_key()` as shown rather than with `openssl rand -base64`,
+whose standard-base64 output (plus and slash) can be rejected.
 
 Use Node 22 or newer, `pdftotext` and `unzip`. The Compose project has isolated
 application data and loopback API/mail ports. It mounts the current source and
