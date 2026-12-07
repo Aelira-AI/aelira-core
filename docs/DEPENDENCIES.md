@@ -330,11 +330,11 @@ its source builds and temporary build tools finish in the same image layer.
 | `lxml` 6.1.3 | `docker/build-lxml-wheel.sh` | libxml2 2.15.4, libxslt 1.1.45, zlib and libiconv, statically, from hash-verified archives |
 | `Pillow` 13.0.0 | `docker/build-pillow-wheel.sh` | libtiff 4.7.2 (JPEG, Deflate, LZMA and Zstandard codecs) statically, from a hash-verified archive; JPEG, JPEG 2000, WebP, AVIF, FreeType, Raqm with FriBidi and HarfBuzz, LittleCMS, zlib and XCB from Debian packages |
 | `psycopg2-binary` 2.9.13 | `docker/build-psycopg2-wheel.sh` | Debian `libpq` and its system TLS libraries, with no wheel-private `psycopg2_binary.libs` |
-| `av` 18.1.0 | `docker/build-pyav-wheel.sh` | FFmpeg 9.0.2 shared libraries under `/opt/ffmpeg9/lib`, built from a hash-verified official release archive; no wheel-private `av.libs` or TLS libraries |
+| `av` 18.1.1 | `docker/build-pyav-wheel.sh` | FFmpeg 9.0.2 shared libraries under `/opt/ffmpeg9/lib`, built from a hash-verified official release archive; no wheel-private `av.libs` or TLS libraries |
 | `opencv-python` 5.0.0.93 | `docker/build-opencv-wheel.sh` | The same FFmpeg 9.0.2 libraries and Debian `libdav1d7` 1.5.1-1 for CPU AV1 decoding; no `opencv_python.libs` or optional OpenCV image-codec backends |
 
-The [PyAV source archive](https://pypi.org/project/av/18.1.0/#files) has SHA-256
-`47bfc286e1bc9de7ab4681fc2b575cd2460a66919d31ffe1bd5aa54fae531a28`.
+The [PyAV source archive](https://pypi.org/project/av/18.1.1/#files) has SHA-256
+`2e364c39521e10a1599c3cffad3f103999fe727f56bd8545746beb311a060a2`.
 The [official FFmpeg archive](https://ffmpeg.org/download.html) has SHA-256
 `8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e`;
 its official release signature was verified against FFmpeg release signer

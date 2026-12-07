@@ -2018,9 +2018,9 @@ jobs:
             --entrypoint /usr/local/bin/python \
             python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 \
             -m pip download --index-url https://pypi.org/simple \
-            --no-deps --only-binary=:all: --dest /wheel 'av==18.1.0'
+            --no-deps --only-binary=:all: --dest /wheel 'av==18.1.1'
           mkdir "$wheel_dir/unpacked"
-          unzip -q "$wheel_dir"/av-18.1.0-*.whl -d "$wheel_dir/unpacked"
+          unzip -q "$wheel_dir"/av-18.1.1-*.whl -d "$wheel_dir/unpacked"
           chmod a+rx "$wheel_dir"
           chmod -R a+rX "$wheel_dir/unpacked"
           docker run --rm --network none \
@@ -2030,7 +2030,7 @@ jobs:
             from scripts.verify_final_python_packages import PYAV_LIBRARIES, validate_pyav_native
             errors = validate_pyav_native(
                 purelib=Path("/tmp/published-av"),
-                version=lambda _name: "18.1.0",
+                version=lambda _name: "18.1.1",
                 library_versions=PYAV_LIBRARIES,
             )
             assert any("bundled av library directory" in error for error in errors), errors
