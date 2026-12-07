@@ -18,7 +18,7 @@ chardet==7.7.0
 charset-normalizer==3.5.3
 click==8.5.1
 colorclass==2.2.2
-cryptography==50.0.2
+cryptography==51.0.0
 cssselect2==0.10.1
 cssutils==2.15.0
 ctranslate2==4.9.1
