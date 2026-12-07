@@ -253,7 +253,7 @@ RUN --mount=type=bind,from=build-inputs,target=/build-inputs \
     rm -rf /tmp/psycopg2-wheel /tmp/build-psycopg2-wheel.sh && \
     pip install --no-cache-dir "Cython==3.2.9" && \
     sh /tmp/build-pyav-wheel.sh /tmp/pyav-wheel && \
-    pip install --no-cache-dir --no-deps /tmp/pyav-wheel/av-18.1.0-*.whl && \
+    pip install --no-cache-dir --no-deps /tmp/pyav-wheel/av-18.1.1-*.whl && \
     rm -rf /tmp/pyav-wheel /tmp/build-pyav-wheel.sh && \
     python -m pip uninstall --yes Cython && \
     sh /tmp/build-opencv-wheel.sh /tmp/opencv-wheel /tmp/opencv-ffmpeg9-pr29533.diff && \
@@ -262,7 +262,7 @@ RUN --mount=type=bind,from=build-inputs,target=/build-inputs \
     pip install --no-cache-dir -r requirements-dev.txt && \
     python -c "import lxml.etree as e; assert e.LIBXML_VERSION >= (2, 15, 4), e.LIBXML_VERSION; assert e.LIBXSLT_VERSION >= (1, 1, 45), e.LIBXSLT_VERSION" && \
     python -c "from PIL import features; v = features.version('libtiff'); assert v == '4.7.2', v" && \
-    python -c "import av; assert av.__version__ == '18.1.0'; assert av.library_versions['libavcodec'] == (63, 1, 102)" && \
+    python -c "import av; assert av.__version__ == '18.1.1'; assert av.library_versions['libavcodec'] == (63, 1, 102)" && \
     python -c "import cv2, importlib.metadata as m; assert m.version('opencv-python') == '5.0.0.93'; assert cv2.__version__ == '5.0.0'" && \
     test ! -e "$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/pillow.libs"
 
