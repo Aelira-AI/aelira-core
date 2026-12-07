@@ -334,7 +334,7 @@ its source builds and temporary build tools finish in the same image layer.
 | `opencv-python` 5.0.0.93 | `docker/build-opencv-wheel.sh` | The same FFmpeg 9.0.2 libraries and Debian `libdav1d7` 1.5.1-1 for CPU AV1 decoding; no `opencv_python.libs` or optional OpenCV image-codec backends |
 
 The [PyAV source archive](https://pypi.org/project/av/18.1.1/#files) has SHA-256
-`2e364c39521e10a1599c3cffad3f103999fe727f56bd8545746beb311a060a2`.
+`2e364c39521e10a1599c3cffad3f1039999fe727f56bd8545746beb311a060a2`.
 The [official FFmpeg archive](https://ffmpeg.org/download.html) has SHA-256
 `8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e`;
 its official release signature was verified against FFmpeg release signer

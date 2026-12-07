@@ -22,7 +22,7 @@ fetch https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz \
     8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e \
     ffmpeg-9.0.2.tar.xz
 fetch https://files.pythonhosted.org/packages/d8/d0/879cbd987c085e3c0d45e1bb2e30445f8f5d9265603e3580c71c28687002/av-18.1.1.tar.gz \
-    2e364c39521e10a1599c3cffad3f103999fe727f56bd8545746beb311a060a2 \
+    2e364c39521e10a1599c3cffad3f1039999fe727f56bd8545746beb311a060a2 \
     av-18.1.1.tar.gz
 
 tar -xJf ffmpeg-9.0.2.tar.xz

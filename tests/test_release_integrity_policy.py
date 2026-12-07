@@ -263,7 +263,7 @@ def test_api_and_quickstart_build_pyav_from_verified_sources() -> None:
     assert "COPY --from=builder /opt/ffmpeg9/lib /opt/ffmpeg9/lib" in api
     assert_downloads_through_verifying_helper(script)
     assert "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e" in script
-    assert "2e364c39521e10a1599c3cffad3f103999fe727f56bd8545746beb311a060a2" in script
+    assert "2e364c39521e10a1599c3cffad3f1039999fe727f56bd8545746beb311a060a2" in script
     assert "--enable-shared --disable-static" in script
     assert "--disable-autodetect" in script
     assert "-Wl,--disable-new-dtags,-rpath,$prefix/lib" in script
