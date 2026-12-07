@@ -1416,7 +1416,8 @@ jobs:
           python -c 'import json, sys; from importlib.metadata import version; print(json.dumps({"python": sys.version, "packages": {name: version(name) for name in ["pydantic", "pydantic-core", "sympy", "mpmath", "latex2mathml"]}}, indent=2))' > test-results/document-stack/runtime.json
           export JWT_SECRET="$(openssl rand -hex 48)"
           export TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)"
-          export SESSION_REPLAY_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+          # Fernet-native URL-safe key: cryptography 51.x strict parsing rejects standard-base64 characters.
+          export SESSION_REPLAY_ENCRYPTION_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
           export REMEDIATION_ARTIFACT_DIR="$RUNNER_TEMP/document-artifacts"
           export AELIRA_REMEDIATION_DIR="$REMEDIATION_ARTIFACT_DIR"
           alembic upgrade head
@@ -2018,9 +2019,9 @@ jobs:
             --entrypoint /usr/local/bin/python \
             python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 \
             -m pip download --index-url https://pypi.org/simple \
-            --no-deps --only-binary=:all: --dest /wheel 'av==18.1.0'
+            --no-deps --only-binary=:all: --dest /wheel 'av==18.1.1'
           mkdir "$wheel_dir/unpacked"
-          unzip -q "$wheel_dir"/av-18.1.0-*.whl -d "$wheel_dir/unpacked"
+          unzip -q "$wheel_dir"/av-18.1.1-*.whl -d "$wheel_dir/unpacked"
           chmod a+rx "$wheel_dir"
           chmod -R a+rX "$wheel_dir/unpacked"
           docker run --rm --network none \
@@ -2030,7 +2031,7 @@ jobs:
             from scripts.verify_final_python_packages import PYAV_LIBRARIES, validate_pyav_native
             errors = validate_pyav_native(
                 purelib=Path("/tmp/published-av"),
-                version=lambda _name: "18.1.0",
+                version=lambda _name: "18.1.1",
                 library_versions=PYAV_LIBRARIES,
             )
             assert any("bundled av library directory" in error for error in errors), errors

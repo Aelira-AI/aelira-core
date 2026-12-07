@@ -94,3 +94,46 @@ pipeline, never JSON input. The vulnerable decode paths cannot be entered.
 | CVE-2026-124540 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
 | CVE-2026-124541 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
 | CVE-2026-129115 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
+
+## PyMuPDF 2.x trio (bundled MuPDF)
+
+Recorded 2026-12-07 during the 0.15.0 issue triage. Unlike the sections
+above, this is a dependency-owned disclosure rather than a Debian trixie
+scanner disposition: the pinned `PyMuPDF==2.0` — with `pymupdf-layout==2.0`
+and `pymupdf4llm==2.0` — carries MuPDF compiled into its wheel, so the
+exposure is resolved by adopting a fixed upstream wheel, not by a Debian
+upload. It has no row in `.trivy-unfixed-dispositions.json` and no accepted
+gate disposition. Issue
+[755](https://github.com/Aelira-AI/aelira-core/issues/755) tracks the
+adoption and closes when a PyMuPDF release whose bundled MuPDF is 1.28.7 or
+later has been verified and shipped.
+
+Upstream fixed CVE-2026-112036 (double-free) in MuPDF 1.28.7, released
+2026-11-28 (upstream bug 709768). Wheel forensics during the #755 review
+verified that the MuPDF bundled in the pinned 2.0 wheels is older than
+1.28.7. PyMuPDF 2.2 exists on PyPI, but its bundled MuPDF version has not
+been verified, so the pin is deliberately not moved: adopting 2.2 without
+verifying the bundled version would ship an unverified security claim. No
+mitigation is claimed for this component.
+
+| CVE | Packages | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-112036 | `PyMuPDF`, `pymupdf-layout`, `pymupdf4llm` (wheel-bundled MuPDF) | Affected — pending adoption of a wheel carrying MuPDF 1.28.7 or later | Double-free in MuPDF before 1.28.7 (upstream bug 709768, fix released 2026-11-28). The MuPDF bundled in the pinned `PyMuPDF==2.0` wheels is older than 1.28.7, verified by wheel forensics 2026-12-07; the only candidate successor release, PyMuPDF 2.2, has an unverified bundled MuPDF version, so no fixed-version adoption is claimed. Tracked at issue [755](https://github.com/Aelira-AI/aelira-core/issues/755); disclosure tracked at issue [1114](https://github.com/Aelira-AI/aelira-core/issues/1114). |
+
+## FreeType (presence unverified)
+
+Recorded 2026-12-07 with the PyMuPDF section above. FreeType
+CVE-2026-95512 and CVE-2026-50811 are fixed upstream in FreeType 2.15.0.
+Which FreeType copies the shipped artifacts carry — `freetype-py==2.5.1` is
+a binding to a FreeType library resolved at runtime, and third-party wheels
+can bundle their own `libfreetype` — and whether any of them is older than
+2.15.0, has not been verified. No affected or not-affected disposition is
+claimed here; the section records the open verification gap so the
+advisories are visible in the 0.15.0 disclosure rather than silently
+absent. Presence verification is tracked by issue
+[755](https://github.com/Aelira-AI/aelira-core/issues/755).
+
+| CVE | Packages | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-95512 | FreeType copies shipped in the image (unenumerated) | Unverified — vulnerable presence not established | Fixed upstream in FreeType 2.15.0. The FreeType copies shipped in the image and their versions are unverified as of 2026-12-07, so neither exposure nor containment can be stated. Verification tracked at issue [755](https://github.com/Aelira-AI/aelira-core/issues/755). |
+| CVE-2026-50811 | FreeType copies shipped in the image (unenumerated) | Unverified — vulnerable presence not established | Fixed upstream in FreeType 2.15.0. The FreeType copies shipped in the image and their versions are unverified as of 2026-12-07, so neither exposure nor containment can be stated. Verification tracked at issue [755](https://github.com/Aelira-AI/aelira-core/issues/755). |

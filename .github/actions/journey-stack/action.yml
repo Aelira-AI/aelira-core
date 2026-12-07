@@ -121,7 +121,8 @@ runs:
           echo "REDIS_URL=redis://localhost:6379/0"
           echo "JWT_SECRET=$(openssl rand -hex 48)"
           echo "TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)"
-          echo "SESSION_REPLAY_ENCRYPTION_KEY=$(openssl rand -base64 32)"
+          # Fernet-native URL-safe key: cryptography 51.x strict parsing rejects standard-base64 characters.
+          echo "SESSION_REPLAY_ENCRYPTION_KEY=$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
           echo "LLM_PROVIDER=none"
           echo "LLM_FALLBACK_PROVIDER=none"
           echo "EMBEDDING_PROVIDER=none"

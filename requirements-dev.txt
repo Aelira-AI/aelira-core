@@ -26,9 +26,9 @@ gevent==26.9.0
 geventhttpclient==2.6.2
 itsdangerous==2.2.0
 Jinja2==3.1.6
-locust==2.47.0
-python-engineio==4.15.1
-python-socketio==5.18.1
+locust==2.48.0
+python-engineio==4.15.2
+python-socketio==5.19.0
 pyzmq==27.3.0
 simple-websocket==1.1.0
 websocket-client==1.9.2

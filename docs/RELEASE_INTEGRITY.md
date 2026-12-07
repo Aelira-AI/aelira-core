@@ -51,7 +51,7 @@ The runtime image upgrades available packages from its own pinned distribution b
 
 All reported HIGH/CRITICAL findings remain visible in that inventory; neither the dispositions nor repository exemptions remove them from it. The inventories are not part of the exact seven GitHub Release SBOM assets. A clean report establishes only that the configured scanner reported no findings at those severities. Native libraries embedded in wheels or binaries require separate identification, advisory assessment and verified repairs; undetected components and a distribution's lower severity assignment do not resolve a known affected library.
 
-The API builds `av==18.1.0` from its hash-verified source against the
+The API builds `av==18.1.1` from its hash-verified source against the
 hash-verified FFmpeg 9.0.2 release under `/opt/ffmpeg9`. The final Python
 package gate also checks all seven native FFmpeg library identities and
 resolved paths, rejects wheel-private `av.libs` and TLS linkage, and CI
