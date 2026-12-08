@@ -54,7 +54,7 @@ runs:
         "$chromium" --version
         printf 'AELIRA_CHROMIUM_EXECUTABLE=%s\n' "$chromium" >> "$GITHUB_ENV"
         mkdir -p "$RUNNER_TEMP/pa11y"
-        npm install --prefix "$RUNNER_TEMP/pa11y" --no-audit --no-fund pa11y@10.0.0 html_codesniffer@2.5.1
+        npm install --prefix "$RUNNER_TEMP/pa11y" --no-audit --no-fund pa11y@10.0.0 @pa11y/html_codesniffer@2.6.0
         printf '%s\n' "$RUNNER_TEMP/pa11y/node_modules/.bin" >> "$GITHUB_PATH"
         python - "$chromium" <<'PY' > "$RUNNER_TEMP/pa11y.json"
         import json, sys

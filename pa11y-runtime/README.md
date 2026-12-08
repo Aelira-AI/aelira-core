@@ -15,7 +15,7 @@
 |---|---|
 | Pa11y | 10.0.0 |
 | Puppeteer (resolved) | 25.19.0 |
-| HTML_CodeSniffer | 2.5.1 |
+| @pa11y/html_codesniffer (scoped, was `html_codesniffer` in Pa11y 9) | 2.6.0 |
 | `@puppeteer/browsers` (exact override) | 3.3.0 |
 | Node | 22.12 or newer required by the override; the images use pinned Node 26, at 26.12.1 or later |
 

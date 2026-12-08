@@ -69,7 +69,7 @@ def main() -> None:
     )
     node_major = _version_tuple(node_version)[0]
     if node_major not in SUPPORTED_NODE_MAJORS:
-        raise RuntimeError(f"Node {node_major} is unsupported by Pa11y 9")
+        raise RuntimeError(f"Node {node_major} is unsupported by Pa11y 10")
     if _version_tuple(node_version) < MINIMUM_NODE:
         raise RuntimeError(
             f"Node {node_version} predates the security release "
