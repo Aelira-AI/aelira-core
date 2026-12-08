@@ -21,32 +21,32 @@ else
   apt-get install -y -qq dpkg-dev quilt devscripts >/work/tool-install.log 2>&1
 fi
 cd /work
-if test -f /source-input/expat_2.7.4-1ubuntu0.4.dsc; then
-  cp /source-input/expat_2.7.4-1ubuntu0.4.dsc .
+if test -f /source-input/expat_2.7.4-1ubuntu0.5.dsc; then
+  cp /source-input/expat_2.7.4-1ubuntu0.5.dsc .
   cp /source-input/expat_2.7.4.orig.tar.gz .
-  cp /source-input/expat_2.7.4-1ubuntu0.4.debian.tar.xz .
+  cp /source-input/expat_2.7.4-1ubuntu0.5.debian.tar.xz .
   printf '%s\n' 'Using saved Ubuntu source inputs' >source-fetch.log
 else
-  apt-get source --download-only expat=2.7.4-1ubuntu0.4 >source-fetch.log 2>&1
+  apt-get source --download-only expat=2.7.4-1ubuntu0.5 >source-fetch.log 2>&1
 fi
 sha256sum -c /recipe/inputs.sha256
 if test "${AELIRA_EXPAT_PREINSTALLED_BUILD_DEPS:-0}" != 1; then
-  apt-get build-dep -y -qq ./expat_2.7.4-1ubuntu0.4.dsc >build-dep.log 2>&1
+  apt-get build-dep -y -qq ./expat_2.7.4-1ubuntu0.5.dsc >build-dep.log 2>&1
 fi
-dpkg-source -x expat_2.7.4-1ubuntu0.4.dsc >source-unpack.log 2>&1
+dpkg-source -x expat_2.7.4-1ubuntu0.5.dsc >source-unpack.log 2>&1
 cd expat-2.7.4
 dpkg-checkbuilddeps
 # Anchor archive metadata to the authenticated Ubuntu source release date.
 # The local changelog date may be ahead of UTC wall time during preparation;
 # dpkg-deb clamps newer mtimes but leaves earlier build-time mtimes unchanged.
 export SOURCE_DATE_EPOCH="$(date -u -d "$(dpkg-parsechangelog -S Date)" +%s)"
-# No Aelira patch is applied on top of 2.7.4-1ubuntu0.4. The Debian
-# patch queue of 2.7.4-1ubuntu0.4 (verified in the pinned snapshot at
-# https://snapshot.ubuntu.com/ubuntu/20261202T000000Z/pool/main/e/expat/
-# expat_2.7.4-1ubuntu0.4.debian.tar.xz, sha256-pinned by inputs.sha256)
+# No Aelira patch is applied on top of 2.7.4-1ubuntu0.5. The Debian
+# patch queue of 2.7.4-1ubuntu0.5 (verified in the pinned snapshot at
+# https://snapshot.ubuntu.com/ubuntu/20261208T000000Z/pool/main/e/expat/
+# expat_2.7.4-1ubuntu0.5.debian.tar.xz, sha256-pinned by inputs.sha256)
 # lists debian/patches/CVE-2026-93990-1.patch, CVE-2026-93990-2.patch,
 # CVE-2026-102633.patch and CVE-2026-77214.patch, alongside the newer CVE
-# stack 0.4 adds — Ubuntu applied the same
+# stack 0.5 adds — Ubuntu applied the same
 # upstream fixes this recipe used to backport (see the table in README.md),
 # so the historical copies in this directory (kept, manifest still verified
 # by sha256sum -c patches.sha256 above) are no longer layered on: applying
@@ -54,9 +54,9 @@ export SOURCE_DATE_EPOCH="$(date -u -d "$(dpkg-parsechangelog -S Date)" +%s)"
 # the Ubuntu copies already carry the upstream regression tests.
 {
   cat <<'EOF'
-expat (2.7.4-1ubuntu0.4+aelira1) resolute; urgency=medium
+expat (2.7.4-1ubuntu0.5+aelira1) resolute; urgency=medium
 
-  * Rebase on Ubuntu 2.7.4-1ubuntu0.4, whose own patch stack contains the
+  * Rebase on Ubuntu 2.7.4-1ubuntu0.5, whose own patch stack contains the
     upstream fixes for CVE-2026-93990, CVE-2026-102633 and CVE-2026-77214;
     the Aelira backports of those CVEs were upstreamed into Ubuntu and are
     no longer applied separately.
@@ -74,4 +74,4 @@ find debian -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 dpkg-source -b . >../source-package-build.log 2>&1
 DEB_BUILD_OPTIONS=parallel=4 dpkg-buildpackage -b -us -uc >../package-build.log 2>&1
 make -C build check >../upstream-tests.log 2>&1
-sha256sum "../libexpat1_2.7.4-1ubuntu0.4+aelira1_${arch}.deb" ../expat_2.7.4-1ubuntu0.4+aelira1.dsc ../expat_2.7.4-1ubuntu0.4+aelira1.debian.tar.xz >../output-sha256.txt
+sha256sum "../libexpat1_2.7.4-1ubuntu0.5+aelira1_${arch}.deb" ../expat_2.7.4-1ubuntu0.5+aelira1.dsc ../expat_2.7.4-1ubuntu0.5+aelira1.debian.tar.xz >../output-sha256.txt
