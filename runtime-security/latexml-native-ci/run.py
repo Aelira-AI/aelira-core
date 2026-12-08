@@ -59,8 +59,8 @@ CA_CERTIFICATE_COUNT = 121
 CALLER = "runtime-security/latexml-native-acceptance/"
 WRAPPER = "runtime-security/latexml-native-ci/"
 CALLER_HASHES = {
-    "bootstrap.py": "d2c54ea23cb417c8c56828e70ec9f23145c527614bbbae1495e455966f41db62",
-    "native_acceptance.py": "b4227668142a6044b589242d7e5778381b6939859e5dbb91bea1a7963b888717",
+    "bootstrap.py": "a6cf8c6349fa72cd8ba79f645f6ed0561cd212fae3707a8bf0aed217c4b07d81",
+    "native_acceptance.py": "92bbfe17fc8707d842b00a643d5648faff5d395dec984ad96ac816a05bbb9aba",
     "README.md": "c31543887d6f05cd6fba8834ccdc90cea8f934eaa3168099f63a0bcd6072f01d",
 }
 WRAPPERS = ("run.py", "evidence.py", "test-run.py", "README.md")
@@ -415,6 +415,70 @@ def blob(repo, ref, name):
     return git(repo, "cat-file", "blob", tokens[2].decode())
 
 
+def commit_is_ancestor(repo, ancestor, descendant):
+    if ancestor == descendant:
+        return True
+
+    def check():
+        try:
+            git(repo, "merge-base", "--is-ancestor", ancestor, descendant)
+            return True
+        except ProcessFailure:
+            return False
+
+    if check():
+        return True
+    # A depth-1 event checkout must materialize the selected commit's parents once.
+    try:
+        command(
+            [
+                "/usr/bin/git",
+                "-C",
+                str(repo),
+                "fetch",
+                "--no-tags",
+                "--depth",
+                "2",
+                "origin",
+                descendant,
+            ],
+            timeout=120,
+        )
+    except ProcessFailure:
+        return False
+    return check()
+
+
+def public_ref_identity(repo, ref, remote_ref, trusted_head):
+    # #1076: GitHub recomputes refs/pull/*/merge when the base advances, so the
+    # remote tip may legitimately differ from the event SHA on a rerun. When the
+    # workflow passes the trusted pull_request.head.sha from the event payload,
+    # ancestry replaces tip identity; other events keep exact equality.
+    lines = git(repo, "ls-remote", "--exit-code", "origin", remote_ref).decode().splitlines()
+    require(len(lines) == 1, "actual public ref")
+    tip, sep, name = lines[0].partition("\t")
+    require(
+        sep == "\t" and name == remote_ref and re.fullmatch("[0-9a-f]{40}", tip),
+        "actual public ref",
+    )
+    if trusted_head is None:
+        require(
+            not remote_ref.startswith("refs/pull/"),
+            "trusted pull request head required for pull request refs",
+        )
+        require(tip == ref, "actual public ref")
+        return
+    require(re.fullmatch("[0-9a-f]{40}", trusted_head), "trusted pull request head malformed")
+    require(
+        commit_is_ancestor(repo, trusted_head, ref),
+        "stale event: trusted pull request head "
+        + trusted_head
+        + " is not "
+        + ref
+        + " or a descendant of it",
+    )
+
+
 def selected(a):
     path_check(a.operator_repo)
     require(
@@ -449,12 +513,11 @@ def selected(a):
             ),
             "public ref syntax",
         )
-        require(
-            git(a.operator_repo, "ls-remote", "--exit-code", "origin", a.remote_ref)
-            .decode()
-            .splitlines()
-            == [a.operator_ref + "\t" + a.remote_ref],
-            "actual public ref",
+        public_ref_identity(
+            a.operator_repo,
+            a.operator_ref,
+            a.remote_ref,
+            getattr(a, "trusted_head", None),
         )
     else:
         require(a.remote_ref is None, "synthetic remote ref forbidden")
@@ -1208,6 +1271,57 @@ def capture(a, root, caller):
     return captured["input-lock.json"]["sha256"]
 
 
+_PRIVATE_LOG_DIRS = []
+SANITIZE_TAIL_BYTES = 65_536
+SANITIZE_MAX_LINES = 40
+RUNNER_PATH_RE = re.compile(r"/home/runner/\S*")
+ERROR_TAIL_RE = re.compile(
+    r"^\s*(?:E:|Err:)"
+    r"|Traceback \(most recent call last\)"
+    r"|\b(?:ValueError|TypeError|KeyError|OSError|TimeoutExpired|JSONDecodeError"
+    r"|ProcessFailure|MemoryError|RuntimeError|AssertionError|FAILED)\b"
+    r"|\b(?:status|exit|exit_code)\s*[=:]\s*-?\d+\b"
+    r"|\b(?:exit|status)\s+-?\d+\b",
+)
+
+
+def sanitize_error_lines(text, limit=SANITIZE_MAX_LINES):
+    """Error-class lines only; runner-absolute paths collapse to [RUNNER_PATH]."""
+    kept = []
+    for line in text.splitlines():
+        if ERROR_TAIL_RE.search(line):
+            kept.append(RUNNER_PATH_RE.sub("[RUNNER_PATH]", line))
+            if len(kept) >= limit:
+                break
+    return kept
+
+
+def emit_sanitized_error_tails():
+    """Best effort: surface error-class lines from private logs on refusal."""
+    try:
+        directories = list(_PRIVATE_LOG_DIRS)
+        temp = os.environ.get("RUNNER_TEMP")
+        if temp:
+            directories.append(temp)
+        for directory in directories:
+            try:
+                candidates = sorted(Path(directory).glob("*.log"))
+            except OSError:
+                continue
+            for path in candidates:
+                try:
+                    data = path.read_bytes()[-SANITIZE_TAIL_BYTES:]
+                except OSError:
+                    continue
+                lines = sanitize_error_lines(data.decode("utf-8", "replace"))
+                if lines:
+                    print("[error-tail " + path.name + "]", file=sys.stderr)
+                    for line in lines:
+                        print(line, file=sys.stderr)
+    except Exception:
+        pass
+
+
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--operator-repo", type=Path, required=True)
@@ -1215,6 +1329,7 @@ def parser():
     p.add_argument("--operator-tree", required=True)
     p.add_argument("--source-kind", choices=("public", "synthetic"), required=True)
     p.add_argument("--remote-ref")
+    p.add_argument("--trusted-head")
     p.add_argument("--architecture", choices=("arm64", "amd64"), required=True)
     p.add_argument("--scratch", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -1252,9 +1367,14 @@ def main():
         ),
         "explicit frozen lock required",
     )
+    require(
+        a.trusted_head is None or re.fullmatch("[0-9a-f]{40}", a.trusted_head),
+        "trusted pull request head malformed",
+    )
     a.scratch.mkdir()
     logs = a.scratch / "private"
     logs.mkdir()
+    _PRIVATE_LOG_DIRS.append(str(logs))
     stages = {n: {"state": "not_run", "exit": None} for n in STAGES}
     receipt = {
         "schema": "aelira-latexml-ci-outer-v3",
@@ -1347,10 +1467,19 @@ def main():
         write()
         transport = a.scratch / "transport"
         opts = selector(a)
+        head_opts = ["--trusted-head", a.trusted_head] if a.trusted_head else []
         current = "prepare"
         step(
             current,
-            [sys.executable, "-B", str(caller_path), "prepare", str(transport), *opts],
+            [
+                sys.executable,
+                "-B",
+                str(caller_path),
+                "prepare",
+                str(transport),
+                *opts,
+                *head_opts,
+            ],
         )
         r = read_json(transport / "transport-receipt.json")
         producer = a.scratch / "producer"
@@ -1373,6 +1502,7 @@ def main():
                 "--out",
                 str(producer / "source"),
                 *opts,
+                *head_opts,
             ],
         )
         current = "native-run"
@@ -1399,6 +1529,7 @@ def main():
                 "run",
                 str(producer),
                 *opts,
+                *head_opts,
                 "--architecture",
                 a.architecture,
                 "--upstream-repo",
@@ -1425,6 +1556,7 @@ def main():
                 "--out",
                 str(exported),
                 *opts,
+                *head_opts,
                 "--binding-sha256",
                 r["binding_sha256"],
                 "--runner-sha256",
@@ -1539,4 +1671,5 @@ if __name__ == "__main__":
         json.JSONDecodeError,
     ):
         print("native CI refused", file=sys.stderr)
+        emit_sanitized_error_tails()
         sys.exit(2)

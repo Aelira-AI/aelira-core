@@ -4,6 +4,7 @@
 from __future__ import annotations
 import argparse
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -243,6 +244,7 @@ def replay(bundle, a, members, verification):
         common.regular(bundle / "binding.json")["sha256"],
         common.CALLER_HASHES["native_acceptance.py"],
         a.architecture,
+        a.trusted_head,
     )
     common.require(
         common.inventory(output, common.JSON_FILES)
@@ -462,6 +464,7 @@ def main():
     p.add_argument("--operator-tree", required=True)
     p.add_argument("--source-kind", choices=("synthetic", "public"), required=True)
     p.add_argument("--remote-ref")
+    p.add_argument("--trusted-head")
     p.add_argument("--architecture", choices=("arm64", "amd64"), required=True)
     p.add_argument("--scratch", type=Path)
     p.add_argument("--out", type=Path)
@@ -469,6 +472,11 @@ def main():
     p.add_argument("--verification-scratch", type=Path)
     p.add_argument("--manifest-sha256")
     a = p.parse_args()
+    if a.trusted_head is not None:
+        common.require(
+            re.fullmatch("[0-9a-f]{40}", a.trusted_head) is not None,
+            "trusted pull request head malformed",
+        )
     common.os.umask(0o022)
     members = common.selected(a)
     if a.action == "export":

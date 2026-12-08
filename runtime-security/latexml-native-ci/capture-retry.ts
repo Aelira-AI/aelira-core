@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 
 const stages = ['source-check', 'native-check', 'input-capture', 'input-pin', 'prepare',
   'bootstrap', 'native-run', 'caller-export', 'evidence-export', 'evidence-check'];
-const runnerHash = '7c930a6d81d83c873358ba52757ab6d9dcf1647184ee528c17df9448566b1afe';
+const runnerHash = '9525a00eee0c1529be32058af001733b8276b6a1639a8e5ecfc4c198b02a236a';
 // Bounded, non-sensitive refusal classes; the same tuple as run.py REFUSAL_CLASSES (#737).
 export const refusalClasses = ['upstream_http_auth', 'upstream_http_5xx', 'upstream_http_4xx',
   'upstream_http_other', 'transport', 'timeout', 'tls', 'integrity', 'unknown'] as const;
@@ -148,20 +148,26 @@ async function main() {
   const args = process.argv.slice(2), values = new Map<string, string>(), runnerArgs: string[] = [];
   const allowed = new Set(['--operator-repo', '--operator-ref', '--operator-tree', '--source-kind',
     '--remote-ref', '--architecture', '--upstream-repo', '--scratch', '--out', '--cached-input']);
+  // #1076: the trusted pull_request.head.sha is present only on pull_request events.
+  const optional = new Set(['--trusted-head']);
   let capture = false;
   for (let i = 0; i < args.length; i++) {
     const key = args[i];
     if (key === '--capture-input' && !capture) { capture = true; runnerArgs.push(key); continue; }
-    if (!allowed.has(key) || values.has(key) || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error('Fixed capture arguments required');
+    if ((!allowed.has(key) && !optional.has(key)) || values.has(key) || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error('Fixed capture arguments required');
     values.set(key, args[++i]);
     // The cached input is the coordinator's own fallback; the runner never sees it.
     if (key !== '--cached-input') runnerArgs.push(key, args[i]);
   }
-  if (!capture || values.size !== allowed.size || values.get('--source-kind') !== 'public') throw new Error('Public capture required');
+  if (!capture || values.size < allowed.size || values.size > allowed.size + 1 ||
+    [...allowed].some(key => !values.has(key)) || values.get('--source-kind') !== 'public') throw new Error('Public capture required');
   const id: Identity = { revision: values.get('--operator-ref')!, tree: values.get('--operator-tree')!,
     architecture: values.get('--architecture')!, remote: values.get('--remote-ref')!, runner_sha256: runnerHash };
   if (!/^[0-9a-f]{40}$/.test(id.revision) || !/^[0-9a-f]{40}$/.test(id.tree) ||
     !['arm64', 'amd64'].includes(id.architecture) || !/^refs\/(heads\/[A-Za-z0-9._/-]+|pull\/[0-9]+\/merge)$/.test(id.remote)) throw new Error('Source identity refused');
+  const trusted = values.get('--trusted-head');
+  if (trusted !== undefined && !/^[0-9a-f]{40}$/.test(trusted)) throw new Error('Source identity refused');
+  if (id.remote.startsWith('refs/pull/') && trusted === undefined) throw new Error('Trusted pull request head required');
   const temp = process.env.RUNNER_TEMP, repo = values.get('--operator-repo')!, scratch = values.get('--scratch')!, out = values.get('--out')!;
   const cached = values.get('--cached-input')!;
   if (!temp || resolve(temp) !== temp || await realpath(temp) !== temp ||

@@ -662,7 +662,102 @@ def selected_repo(repo: Path, ref: str, tree: str) -> None:
         )
 
 
-def binding(repo: Path, ref: str, tree: str, kind: str, remote_ref: str | None) -> dict:
+def commit_is_ancestor(repo: Path, ancestor: str, descendant: str) -> bool:
+    require(
+        re.fullmatch(r"[0-9a-f]{40}", ancestor) is not None
+        and re.fullmatch(r"[0-9a-f]{40}", descendant) is not None,
+        "Git OID syntax",
+    )
+    if ancestor == descendant:
+        return True
+
+    def check() -> bool:
+        result = command(
+            [
+                "/usr/bin/git",
+                "-C",
+                str(repo),
+                "merge-base",
+                "--is-ancestor",
+                ancestor,
+                descendant,
+            ],
+            timeout=60,
+        )
+        return result.returncode == 0
+
+    if check():
+        return True
+    # A depth-1 event checkout must materialize the selected commit's parents once.
+    command(
+        [
+            "/usr/bin/git",
+            "-C",
+            str(repo),
+            "fetch",
+            "--no-tags",
+            "--depth",
+            "2",
+            "origin",
+            descendant,
+        ],
+        timeout=120,
+    )
+    return check()
+
+
+def require_public_ref(
+    repo: Path, ref: str, remote_ref: str | None, trusted_head: str | None
+) -> None:
+    # #1076: GitHub recomputes refs/pull/*/merge when the base advances, so the
+    # remote tip may legitimately differ from the event SHA on a rerun. When the
+    # workflow passes the trusted pull_request.head.sha from the event payload,
+    # ancestry replaces tip identity; other events keep exact equality.
+    if remote_ref is None:
+        raise ValueError("selected public remote ref differs")
+    result = command(
+        ["/usr/bin/git", "-C", str(repo), "ls-remote", "--exit-code", "origin", remote_ref],
+        timeout=60,
+    )
+    require(result.returncode == 0, "selected public remote ref differs")
+    lines = result.stdout.decode().splitlines()
+    require(len(lines) == 1, "selected public remote ref differs")
+    tip, sep, name = lines[0].partition("\t")
+    require(
+        sep == "\t"
+        and name == remote_ref
+        and re.fullmatch(r"[0-9a-f]{40}", tip) is not None,
+        "selected public remote ref differs",
+    )
+    if trusted_head is None:
+        require(
+            not remote_ref.startswith("refs/pull/"),
+            "trusted pull request head required for pull request refs",
+        )
+        require(tip == ref, "selected public remote ref differs")
+        return
+    require(
+        re.fullmatch(r"[0-9a-f]{40}", trusted_head) is not None,
+        "trusted pull request head malformed",
+    )
+    require(
+        commit_is_ancestor(repo, trusted_head, ref),
+        "stale event: trusted pull request head "
+        + trusted_head
+        + " is not "
+        + ref
+        + " or a descendant of it",
+    )
+
+
+def binding(
+    repo: Path,
+    ref: str,
+    tree: str,
+    kind: str,
+    remote_ref: str | None,
+    trusted_head: str | None = None,
+) -> dict:
     selected_repo(repo, ref, tree)
     require(kind in ("public", "synthetic"), "source kind malformed")
     require(
@@ -685,23 +780,7 @@ def binding(repo: Path, ref: str, tree: str, kind: str, remote_ref: str | None) 
         "selected runner differs from executing source",
     )
     if kind == "public":
-        result = command(
-            [
-                "/usr/bin/git",
-                "-C",
-                str(repo),
-                "ls-remote",
-                "--exit-code",
-                "origin",
-                remote_ref,
-            ],
-            timeout=60,
-        )
-        require(
-            result.returncode == 0
-            and result.stdout.decode().splitlines() == [ref + "\t" + remote_ref],
-            "selected public remote ref differs",
-        )
+        require_public_ref(repo, ref, remote_ref, trusted_head)
     return {
         "schema": "aelira-latexml-native-source-binding-v1",
         "source_kind": kind,
@@ -724,9 +803,10 @@ def prepare(
     operator_tree: str,
     source_kind: str,
     remote_ref: str | None,
+    trusted_head: str | None = None,
 ) -> None:
     expected = binding(
-        operator_repo, operator_ref, operator_tree, source_kind, remote_ref
+        operator_repo, operator_ref, operator_tree, source_kind, remote_ref, trusted_head
     )
     runner_name = "runtime-security/latexml-native-acceptance/native_acceptance.py"
     readme_name = "runtime-security/latexml-native-acceptance/README.md"
@@ -741,24 +821,7 @@ def prepare(
         "selected README differs from executing source",
     )
     if source_kind == "public":
-        result = command(
-            [
-                "/usr/bin/git",
-                "-C",
-                str(operator_repo),
-                "ls-remote",
-                "--exit-code",
-                "origin",
-                remote_ref,
-            ],
-            timeout=60,
-        )
-        require(
-            result.returncode == 0
-            and result.stdout.decode().splitlines()
-            == [operator_ref + "\t" + remote_ref],
-            "selected public remote ref differs",
-        )
+        require_public_ref(operator_repo, operator_ref, remote_ref, trusted_head)
     require(
         output.is_absolute() and not output.exists() and output.parent.is_dir(),
         "output must be a new absolute directory",
@@ -834,13 +897,19 @@ def exact_closure(
 
 
 def verify_transport(
-    source: Path, repo: Path, ref: str, tree: str, kind: str, remote_ref: str | None
+    source: Path,
+    repo: Path,
+    ref: str,
+    tree: str,
+    kind: str,
+    remote_ref: str | None,
+    trusted_head: str | None = None,
 ) -> dict:
     require(
         source.is_dir() and not source.is_symlink(),
         "transport source unavailable or aliased",
     )
-    expected = binding(repo, ref, tree, kind, remote_ref)
+    expected = binding(repo, ref, tree, kind, remote_ref, trusted_head)
     if _FAILURE_TRACKER is not None:
         try:
             _FAILURE_TRACKER.trust_source(expected)
@@ -1063,6 +1132,7 @@ def run(
     source_kind: str,
     remote_ref: str | None,
     architecture: str,
+    trusted_head: str | None = None,
 ) -> None:
     diagnostic_phase("transport")
     diagnostic_operation("preflight")
@@ -1079,7 +1149,13 @@ def run(
     source = scratch / "source"
     diagnostic_operation("verify")
     source_binding = verify_transport(
-        source, operator_repo, operator_ref, operator_tree, source_kind, remote_ref
+        source,
+        operator_repo,
+        operator_ref,
+        operator_tree,
+        source_kind,
+        remote_ref,
+        trusted_head,
     )
     diagnostic_operation("private-directory")
     private = scratch / "private"
@@ -2385,6 +2461,7 @@ def export(
     binding_sha256: str,
     runner_sha256: str,
     architecture: str,
+    trusted_head: str | None = None,
 ) -> None:
     require(
         scratch.is_absolute() and scratch.is_dir() and scratch.resolve() == scratch,
@@ -2407,6 +2484,7 @@ def export(
         operator_tree,
         source_kind,
         remote_ref,
+        trusted_head,
     )
     require(
         source_binding["runner_sha256"] == runner_sha256
@@ -2414,24 +2492,7 @@ def export(
         "external export binding mismatch",
     )
     if source_kind == "public":
-        result = command(
-            [
-                "/usr/bin/git",
-                "-C",
-                str(operator_repo),
-                "ls-remote",
-                "--exit-code",
-                "origin",
-                remote_ref,
-            ],
-            timeout=60,
-        )
-        require(
-            result.returncode == 0
-            and result.stdout.decode().splitlines()
-            == [operator_ref + "\t" + remote_ref],
-            "selected public remote ref differs",
-        )
+        require_public_ref(operator_repo, operator_ref, remote_ref, trusted_head)
     selected = {
         "status.json": scratch / "status.json",
         "bounded.json": scratch / "bounded.json",
@@ -2757,11 +2818,17 @@ def main() -> None:
     parser.add_argument("--operator-tree")
     parser.add_argument("--source-kind", choices=("public", "synthetic"))
     parser.add_argument("--remote-ref")
+    parser.add_argument("--trusted-head")
     parser.add_argument("--architecture", choices=("amd64", "arm64"))
     parser.add_argument("--binding-sha256")
     parser.add_argument("--runner-sha256")
     args = parser.parse_args()
     require(args.directory.is_absolute(), "directory must be absolute")
+    require(
+        args.trusted_head is None
+        or re.fullmatch(r"[0-9a-f]{40}", args.trusted_head) is not None,
+        "trusted pull request head malformed",
+    )
     if args.action == "prepare":
         require(
             args.out is None
@@ -2782,6 +2849,7 @@ def main() -> None:
             args.operator_tree,
             args.source_kind,
             args.remote_ref,
+            args.trusted_head,
         )
     elif args.action == "run":
         require(
@@ -2810,6 +2878,7 @@ def main() -> None:
                 args.source_kind,
                 args.remote_ref,
                 args.architecture,
+                args.trusted_head,
             )
         except (
             ValueError,
@@ -2853,6 +2922,7 @@ def main() -> None:
             args.binding_sha256,
             args.runner_sha256,
             args.architecture,
+            args.trusted_head,
         )
 
 

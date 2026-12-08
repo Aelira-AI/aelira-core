@@ -248,6 +248,28 @@ def main():
         lambda: common.inventory(base, {"nested/file"}),
         0,
     )
+    # #1076 sanitizer: error-class lines survive, benign lines drop, and every
+    # runner-absolute path collapses to [RUNNER_PATH] before anything is printed.
+    sanitizer_text = (
+        "E: Failed to fetch file:///home/runner/work/repo/pkg.deb 404 Not Found\n"
+        "benign progress line about building the package\n"
+        "Traceback (most recent call last):\n"
+        "ValueError: refusal mentioning /home/runner/temp/secret.log\n"
+    )
+
+    def sanitizer_check():
+        kept = common.sanitize_error_lines(sanitizer_text)
+        joined = "\n".join(kept)
+        common.require("benign progress" not in joined, "benign line retained")
+        common.require(len(kept) == 3, "error-class lines dropped")
+        common.require("/home/runner/" not in joined, "runner-absolute path leaked")
+        common.require(joined.count("[RUNNER_PATH]") == 2, "runner path not redacted")
+
+    control(
+        "sanitizer-error-lines-kept-and-runner-paths-redacted",
+        sanitizer_check,
+        0,
+    )
     # Synthetic transport controls test response/refusal logic, not native TLS.
     original_connection = common.http.client.HTTPSConnection
     original_sleep = common.time.sleep
