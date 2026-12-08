@@ -121,6 +121,7 @@ def test_changelog_dates_v0_15_0_and_preserves_history():
         "### Changed",
         "### Fixed",
         "### Security",
+        "### Dependencies",
         "[#1076]",
         "[#1077]",
         "[#1078]",
@@ -154,11 +155,13 @@ def test_changelog_dates_v0_15_0_and_preserves_history():
         "[#755]",
     ):
         assert phrase in current_notes
-    # A minor section lists its behaviour changes under Changed.
+    # A minor section lists its behaviour changes under Changed; dependency
+    # pull requests land in Dependencies, written by scripts/dependency_changelog.ts.
     assert set(re.findall(r"^### (.+)$", current_notes, re.MULTILINE)) == {
         "Changed",
         "Fixed",
         "Security",
+        "Dependencies",
     }
     v0140_notes = changelog[v0140:v0130]
     for phrase in (
