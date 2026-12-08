@@ -13,14 +13,15 @@
 
 | Component | Version |
 |---|---|
-| Pa11y | 9.0.1 |
-| HTML_CodeSniffer | 2.5.1 |
-| `@puppeteer/browsers` (exact override) | 3.2.4 |
+| Pa11y | 10.0.0 |
+| Puppeteer (resolved) | 25.19.0 |
+| @pa11y/html_codesniffer (scoped, was `html_codesniffer` in Pa11y 9) | 2.6.0 |
+| `@puppeteer/browsers` (exact override) | 3.3.0 |
 | Node | 22.12 or newer required by the override; the images use pinned Node 26, at 26.12.1 or later |
 
 ## Why the override exists
 
-The exact `@puppeteer/browsers` 3.2.4 override removes the older FTP and ZIP downloader dependency chain. It is outside Puppeteer 24's declared version range and requires Node 22.12 or newer.
+The exact `@puppeteer/browsers` 3.3.0 override matches Puppeteer 25.19.0's own pinned version and keeps the older FTP and ZIP downloader dependency chain out of the lock. It requires Node 22.12 or newer. Pa11y 10 also removed the need for the former `zod` override: `chromium-bidi` 157.0.8090-0 requires zod `^4.6.5` natively, so GHSA-mrhx-c7xc-m3w5 is satisfied by requirement, not force.
 
 The API uses its installed Chromium, the Chrome for Testing build pinned in [`scripts/chrome-for-testing.json`](../scripts/chrome-for-testing.json), with browser downloads disabled. Optional downloader peers are intentionally absent from the lock.
 

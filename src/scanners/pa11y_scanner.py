@@ -30,8 +30,13 @@ from src.security.browser_ssrf import (
 )
 
 logger = logging.getLogger(__name__)
-PA11Y_VERSION = "9.0.1"
-HTMLCS_VERSION = "2.5.1"
+PA11Y_VERSION = "10.0.0"
+# Pa11y 10 replaced its unscoped html_codesniffer 2.5.1 dependency with the
+# scoped @pa11y/html_codesniffer 2.6.0 and loads it through
+# require.resolve('@pa11y/html_codesniffer/build/HTMLCS.js'), so the pinned
+# runner script lives at node_modules/@pa11y/html_codesniffer/build/HTMLCS.js.
+HTMLCS_PACKAGE = "@pa11y/html_codesniffer"
+HTMLCS_VERSION = "2.6.0"
 
 
 class Pa11yScanError(BrowserScanIncompleteError):
@@ -180,10 +185,10 @@ class Pa11yScanner:
         if package is None:
             raise Pa11yScanError("Pinned Pa11y runtime is unavailable")
         for dependency_root in (package / "node_modules", package.parent):
-            dependency = dependency_root / "html_codesniffer"
+            dependency = dependency_root.joinpath(*HTMLCS_PACKAGE.split("/"))
             script = dependency / "build" / "HTMLCS.js"
             if script.is_file() and _package_matches(
-                dependency / "package.json", "html_codesniffer", HTMLCS_VERSION
+                dependency / "package.json", HTMLCS_PACKAGE, HTMLCS_VERSION
             ):
                 return script
         raise Pa11yScanError("Pinned HTML_CodeSniffer is unavailable")

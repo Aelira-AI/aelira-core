@@ -13,6 +13,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from sqlalchemy import and_, or_, select, update
+from sqlalchemy.exc import (
+    DisconnectionError,
+    InvalidatePoolError,
+    OperationalError,
+)
 from sqlalchemy.orm import Session, aliased
 
 from ..db.database import SessionLocal
@@ -44,6 +49,18 @@ logger = logging.getLogger(__name__)
 _CANCEL_REQUESTED_CODE = "scan_cancel_requested"
 _CANCELLED_CODE = "scan_cancelled"
 _EXTERNAL_EFFECT_JOB_TYPES = frozenset({"upload", "weekly_summary"})
+
+# Errors a dead database surfaces at write time: a connection the pool has
+# invalidated, an unrecoverable disconnect, a driver operational failure, and
+# raw connection errors surfaced by driver wrappers. Only the shutdown-path
+# state writes catch these so a database stopped before the worker cannot turn
+# a clean drain into a non-zero exit (#1077).
+_DB_GONE_ERRORS = (
+    InvalidatePoolError,
+    DisconnectionError,
+    OperationalError,
+    ConnectionError,
+)
 
 
 def _external_effect_error_code(job_type: str) -> str:
@@ -325,6 +342,27 @@ class JobProcessor:
                 heartbeat.heartbeat_at = now
                 heartbeat.stopped_at = now if state == "stopped" else None
             db.commit()
+
+    def _set_worker_state_quietly(self, state: str) -> None:
+        """Best-effort worker-state write for the shutdown path.
+
+        The write is advisory and the worker is exiting anyway, so the
+        dead-database errors are logged and swallowed instead of escaping
+        ``start()`` and turning a clean drain into exit 1 when Docker stops
+        the database before the worker (#1077). Any other error still
+        propagates.
+        """
+        try:
+            self._set_worker_state(state)
+        except _DB_GONE_ERRORS as exc:
+            logger.warning(
+                "Skipped worker state write during shutdown: database unavailable",
+                extra={
+                    "worker_id": self.worker_id,
+                    "state": state,
+                    "error_type": type(exc).__name__,
+                },
+            )
 
     @staticmethod
     def _touch_progress_watermark(heartbeat: WorkerHeartbeat, now: datetime) -> None:
@@ -1378,13 +1416,16 @@ class JobProcessor:
             self._running = False
             worker_heartbeat.cancel()
             await asyncio.gather(worker_heartbeat, return_exceptions=True)
-            self._set_worker_state("stopped")
+            self._set_worker_state_quietly("stopped")
 
     def request_drain(self) -> None:
+        # Drain flags are set before the state write so a dead database can
+        # never block the drain itself; the write itself is shutdown-path
+        # non-fatal (#1077).
         self._draining = True
         self._stop_event.set()
         if self._running:
-            self._set_worker_state("draining")
+            self._set_worker_state_quietly("draining")
 
     async def drain(self) -> None:
         self.request_drain()

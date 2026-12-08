@@ -472,8 +472,8 @@ def test_api_images_prove_the_pinned_pa11y_runtime_as_the_final_user() -> None:
     smoke = (ROOT / "scripts" / "smoke_pa11y_runtime.py").read_text()
     assert "os.geteuid() == 0" in smoke
     assert "SUPPORTED_NODE_MAJORS = {26}" in smoke
-    assert 'EXPECTED_PA11Y_VERSION = "9.0.1"' in smoke
-    assert 'EXPECTED_BROWSERS_VERSION = "3.2.4"' in smoke
+    assert 'EXPECTED_PA11Y_VERSION = "10.0.0"' in smoke
+    assert 'EXPECTED_BROWSERS_VERSION = "3.3.0"' in smoke
     assert 'FORBIDDEN_RUNTIME_PACKAGES = ("basic-ftp", "extract-zip")' in smoke
     assert 'TemporaryDirectory(prefix="aelira-pa11y-smoke-")' in smoke
     assert 'smoke_env["HOME"] = smoke_home' in smoke
@@ -488,20 +488,22 @@ def test_pa11y_lock_omits_the_vulnerable_ftp_and_extractor_chain() -> None:
     manifest = json.loads((ROOT / "pa11y-runtime" / "package.json").read_text())
     lock = json.loads((ROOT / "pa11y-runtime" / "package-lock.json").read_text())
 
-    assert manifest["dependencies"] == {"pa11y": "9.0.1"}
-    # zod is forced past GHSA-mrhx-c7xc-m3w5; chromium-bidi 14 asks for zod 3.
+    assert manifest["dependencies"] == {"pa11y": "10.0.0"}
+    # zod no longer needs an override: pa11y 10 pulls puppeteer 25.19.0 ->
+    # chromium-bidi 157.0.8090-0, which requires zod ^4.6.5 natively, so the
+    # tree resolves 4.6.7 (GHSA-mrhx-c7xc-m3w5 patched floor is 4.6.6).
+    # @puppeteer/browsers 3.3.0 matches puppeteer-core 25.19.0's exact pin.
     # ws 8.23.1 is forced for GHSA-37g9-w4hg-h9qr (HIGH, unbounded pong memory
     # exhaustion); patched floor 8.23.0.
     assert manifest["overrides"] == {
-        "@puppeteer/browsers": "3.2.4",
-        "zod": "4.6.7",
+        "@puppeteer/browsers": "3.3.0",
         "ws": "8.23.1",
     }
     zod = [entry for path, entry in lock["packages"].items() if path.endswith("/zod")]
     assert [entry["version"] for entry in zod] == ["4.6.7"]
-    assert lock["packages"]["node_modules/pa11y"]["version"] == "9.0.1"
+    assert lock["packages"]["node_modules/pa11y"]["version"] == "10.0.0"
     browsers = lock["packages"]["node_modules/@puppeteer/browsers"]
-    assert browsers["version"] == "3.2.4"
+    assert browsers["version"] == "3.3.0"
     for optional_peer in ("proxy-agent", "yauzl"):
         assert browsers["peerDependenciesMeta"][optional_peer]["optional"] is True
     assert not any(

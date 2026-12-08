@@ -5,12 +5,12 @@ advisories below as HIGH with no fixed version available in Debian trixie,
 and none can be resolved by updating packages inside the pinned image. Each
 is reviewed, recorded here, and accepted by the release gate only while its
 review is current (`.trivy-unfixed-dispositions.json`, reviewed 2026-12-04,
-review window closing 2027-02-02). All of them remain visible in the
+reviews 2026-12-04 and 2026-12-08, review window closing 2027-02-02). All of them remain visible in the
 published scan reports.
 
 ## ImageMagick (7.1.1.43+dfsg1-1+deb13u14)
 
-Upstream fixed all five advisories in 7.1.2-36. Debian trixie ships 7.1.1.43,
+Upstream fixed all eight advisories in 7.1.2-36. Debian trixie ships 7.1.1.43,
 its tracker lists the source package as affected with no fixed version, and
 no DSA exists. Issue [1078](https://github.com/Aelira-AI/aelira-core/issues/1078)
 tracks the upgrade and closes when a Debian trixie build carrying 7.1.2-36
@@ -30,6 +30,9 @@ routes that handle images use Pillow, not ImageMagick.
 | CVE-2026-140372 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Heap over-read in the HEIC decoder. The HEIC/HEIF coder is denied by the shipped policy and HEIC container bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered. |
 | CVE-2026-140373 | the same seven packages | Affected — sandbox containment | Heap overflow in the PostScript decoder. `EPS` and `PDF` reads are policy-permitted by design on the LaTeXML graphics path, so the decoder is reachable from crafted authored documents; execution is confined to the LaTeX sandbox (`MAGICK_TIME_LIMIT=50`, the 60-second `latexmlpost` timeout, the policy resource limits above, and the worker container memory limit), on the containment pattern recorded for CVE-2026-109260 and CVE-2026-140374. Accepted pending the 7.1.2-36 upgrade. |
 | CVE-2026-140378 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Uninitialized pointer dereference in the MSL decoder. MSL is entered only through an explicit `msl:` specifier or script file, which no application code names; the shipped policy denies the coder and the magic-byte allowlist rejects other inputs before ImageMagick runs. |
+| CVE-2026-140360 | the same seven packages | Affected — resource-limit containment | Policy bypass in sub image search: a missing check lets the operation exceed the configured time limit, causing resource-consumption denial of service. Any overrun is bounded by `MAGICK_TIME_LIMIT=50`, the 60-second `latexmlpost` timeout, the policy resource limits above (memory 256MiB, map 512MiB, disk 1GiB, time 50s, 2 threads, list length 32), and the worker container memory limit. Denial of service only, no integrity or confidentiality impact; accepted pending the 7.1.2-36 upgrade, on the containment pattern recorded for CVE-2026-140374. |
+| CVE-2026-140363 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Heap buffer overflow in the EXR decoder, triggered by an EXR image with large dimensions. The EXR coder is denied by the shipped policy and EXR container bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered. |
+| CVE-2026-140364 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Heap buffer over-write in the ICON decoder via crafted ICON images. The ICON coder is denied by the shipped policy and ICON container bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered. |
 
 ## cups (`libcups2t64` 2.4.10-3+deb13u2)
 
