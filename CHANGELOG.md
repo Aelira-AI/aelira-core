@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-09
+
+See the [release notes](docs/releases/v0.15.0.md) for operator actions and
+evidence limits.
+
 ### Security
 - Three further ImageMagick HIGH advisories with no Debian trixie fix are dispositioned for this release: CVE-2026-140360 accepted under resource-limit containment, CVE-2026-140363 and CVE-2026-140364 assessed not affected (EXR/ICON coders denied by the shipped ImageMagick policy).
 
