@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 
 const stages = ['source-check', 'native-check', 'input-capture', 'input-pin', 'prepare',
   'bootstrap', 'native-run', 'caller-export', 'evidence-export', 'evidence-check'];
-const runnerHash = '9525a00eee0c1529be32058af001733b8276b6a1639a8e5ecfc4c198b02a236a';
+const runnerHash = '417b2c3a7145a1865a2ea3e6ac9e7aee7f9389fc6573978a1fb8283962b97e54';
 // Bounded, non-sensitive refusal classes; the same tuple as run.py REFUSAL_CLASSES (#737).
 export const refusalClasses = ['upstream_http_auth', 'upstream_http_5xx', 'upstream_http_4xx',
   'upstream_http_other', 'transport', 'timeout', 'tls', 'integrity', 'unknown'] as const;
