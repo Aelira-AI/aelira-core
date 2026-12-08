@@ -21,8 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.scanners.pa11y_scanner import Pa11yScanner
 from src.security.browser_runtime import chromium_launch_options
 
-EXPECTED_PA11Y_VERSION = "9.0.1"
-EXPECTED_BROWSERS_VERSION = "3.2.4"
+EXPECTED_PA11Y_VERSION = "10.0.0"
+EXPECTED_BROWSERS_VERSION = "3.3.0"
 SUPPORTED_NODE_MAJORS = {26}
 # Node 26.12.1 (2026-10-21) is the 26.x security release for CVE-2026-105481,
 # CVE-2026-105482, CVE-2026-105483, CVE-2026-106069, CVE-2026-106073,

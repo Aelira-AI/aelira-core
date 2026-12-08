@@ -1198,8 +1198,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/aelira-pa11y"
           cd "$RUNNER_TEMP/aelira-pa11y"
-          bun add --exact pa11y@9.0.1 html_codesniffer@2.5.1
-          node -e 'for (const [name, version] of [["pa11y", "9.0.1"], ["html_codesniffer", "2.5.1"]]) { const actual = require(`${name}/package.json`).version; if (actual !== version) throw new Error(`${name}: expected ${version}, found ${actual}`); }'
+          bun add --exact pa11y@10.0.0 html_codesniffer@2.5.1
+          node -e 'for (const [name, version] of [["pa11y", "10.0.0"], ["html_codesniffer", "2.5.1"]]) { const actual = require(`${name}/package.json`).version; if (actual !== version) throw new Error(`${name}: expected ${version}, found ${actual}`); }'
           printf 'AELIRA_TEST_PA11Y_BIN=%s\n' "$RUNNER_TEMP/aelira-pa11y/node_modules/.bin/pa11y" >> "$GITHUB_ENV"
       - name: Run tests
         id: main-tests

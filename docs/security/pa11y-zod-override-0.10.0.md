@@ -1,7 +1,14 @@
 # Pa11y runtime: zod forced to 4.6.7 for 0.10.0
 
-The Pa11y runtime in the API and development images (`pa11y-runtime/`) pins
-pa11y 9.0.1, which brings Puppeteer 24.43.1 and `chromium-bidi` 14.0.0.
+**Status: resolved — the override was removed by the upgrade to pa11y 10.**
+The runtime now ships pa11y 10.0.0 with Puppeteer 25.19.0 and `chromium-bidi`
+157.0.8090-0, which depends on zod `^4.6.5` natively, so the tree resolves zod
+4.6.7 on its own ([#786](https://github.com/Aelira-AI/aelira-core/issues/786)).
+The rest of this document describes the 0.10.0-era workaround it replaced.
+
+At 0.10.0 the Pa11y runtime in the API and development images
+(`pa11y-runtime/`) pinned pa11y 9.0.1, which brought Puppeteer 24.43.1 and
+`chromium-bidi` 14.0.0.
 `chromium-bidi` 14 depends on zod 3. Every zod before 4.6.6 is affected by
 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
 (CVE-2023-54404, high), and there is no zod 3 fix.
@@ -57,5 +64,4 @@ It fails if zod cannot be resolved, or if zod 3 is installed.
 ## The clean fix
 
 pa11y 10 uses Puppeteer 25 and a `chromium-bidi` that depends on zod 4. Moving
-to it and dropping the override is tracked for a later release in
-[#786](https://github.com/Aelira-AI/aelira-core/issues/786).
+to it and dropping the override shipped in [#786](https://github.com/Aelira-AI/aelira-core/issues/786).

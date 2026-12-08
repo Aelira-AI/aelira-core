@@ -30,7 +30,7 @@ from src.security.browser_ssrf import (
 )
 
 logger = logging.getLogger(__name__)
-PA11Y_VERSION = "9.0.1"
+PA11Y_VERSION = "10.0.0"
 HTMLCS_VERSION = "2.5.1"
 
 
