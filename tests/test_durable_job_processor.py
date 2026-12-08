@@ -841,8 +841,7 @@ async def test_worker_exits_cleanly_when_database_dies_before_final_state_write(
     warnings = [
         record
         for record in caplog.records
-        if record.levelname == "WARNING"
-        and "worker state write" in record.getMessage()
+        if record.levelname == "WARNING" and "worker state write" in record.getMessage()
     ]
     assert warnings
 
