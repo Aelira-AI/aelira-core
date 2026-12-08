@@ -767,3 +767,135 @@ def test_retry_safe_failure_retains_bounded_queue_retry(kind):
     assert values["last_error_retryable"] is True
     assert values["result_data"] == {"retry_safe": True}
     assert values["scheduled_for"] is not None
+
+
+def _dead_database_errors():
+    """The exception shapes a dead database surfaces at write time (#1077)."""
+    from sqlalchemy.exc import (
+        DisconnectionError,
+        InvalidatePoolError,
+        OperationalError,
+    )
+
+    return {
+        "invalidate-pool": InvalidatePoolError(),
+        "disconnection": DisconnectionError(),
+        "operational": OperationalError(
+            "UPDATE worker_heartbeats SET status = %s",
+            {},
+            ConnectionError("server closed the connection"),
+        ),
+        "connection-error": ConnectionError("database connection lost"),
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "dead_db_error",
+    list(_dead_database_errors().values()),
+    ids=list(_dead_database_errors().keys()),
+)
+async def test_worker_exits_cleanly_when_database_dies_before_final_state_write(
+    dead_db_error, caplog
+):
+    """SIGTERM with the database killed first still exits 0 (#1077).
+
+    Regression: during the 2026-11-25 migration ``docker stop`` the database
+    shut down before the worker and the final ``_set_worker_state("stopped")``
+    write in ``JobProcessor.start()`` raised ``InvalidatePoolError`` uncaught,
+    so the worker exited 1 with the restart manager already stopped. The entry
+    point is ``asyncio.run(run_worker())``, so ``start()`` returning normally
+    is exactly what keeps the process exit code at 0.
+    """
+    from src.jobs.job_processor import JobProcessor
+
+    class DeadDatabaseProcessor(JobProcessor):
+        def __init__(self):
+            super().__init__(
+                batch_size=1,
+                max_concurrency=1,
+                poll_interval=0.001,
+                heartbeat_interval=30,
+                registry=_complete_registry(AsyncMock()),
+            )
+            self.states_written = []
+
+        def reap_stale_jobs(self, *, limit=100):
+            return 0
+
+        def claim_batch(self, *, limit=None):
+            self.request_drain()
+            return []
+
+        def _set_worker_state(self, state):
+            self.states_written.append(state)
+            if state == "stopped":
+                raise dead_db_error
+
+    worker = DeadDatabaseProcessor()
+    await asyncio.wait_for(worker.start(), timeout=5)
+
+    assert "stopped" in worker.states_written
+    assert not worker._running
+    assert not worker._inflight
+    warnings = [
+        record
+        for record in caplog.records
+        if record.levelname == "WARNING"
+        and "worker state write" in record.getMessage()
+    ]
+    assert warnings
+
+
+@pytest.mark.asyncio
+async def test_worker_shutdown_final_state_write_still_raises_other_errors():
+    """Only dead-database errors are swallowed; other bugs still propagate."""
+    from src.jobs.job_processor import JobProcessor
+
+    class BuggyShutdownProcessor(JobProcessor):
+        def __init__(self):
+            super().__init__(
+                batch_size=1,
+                max_concurrency=1,
+                poll_interval=0.001,
+                heartbeat_interval=30,
+                registry=_complete_registry(AsyncMock()),
+            )
+
+        def reap_stale_jobs(self, *, limit=100):
+            return 0
+
+        def claim_batch(self, *, limit=None):
+            self.request_drain()
+            return []
+
+        def _set_worker_state(self, state):
+            if state == "stopped":
+                raise RuntimeError("bug unrelated to the database")
+
+    worker = BuggyShutdownProcessor()
+    with pytest.raises(RuntimeError, match="bug unrelated"):
+        await asyncio.wait_for(worker.start(), timeout=5)
+
+
+def test_request_drain_sets_flags_before_state_write_and_survives_dead_database():
+    from sqlalchemy.exc import InvalidatePoolError
+
+    from src.jobs.job_processor import JobProcessor
+
+    class DeadDatabaseDrainProcessor(JobProcessor):
+        def __init__(self):
+            super().__init__(registry=_complete_registry(AsyncMock()))
+            self.states_written = []
+
+        def _set_worker_state(self, state):
+            self.states_written.append(state)
+            raise InvalidatePoolError()
+
+    worker = DeadDatabaseDrainProcessor()
+    worker._running = True
+    worker.request_drain()
+
+    assert worker._draining is True
+    assert worker._stop_event.is_set()
+    assert worker.states_written == ["draining"]
