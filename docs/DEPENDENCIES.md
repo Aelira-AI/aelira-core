@@ -294,6 +294,16 @@ in `trixie` main on both architectures. CI rebuilds the runtime stage on
 both architectures and re-runs the inventory gate, completing the Get-lines
 step of the procedure.
 
+One consequence of the single-stamp design: a stamp move must move every
+snapshot-resolved pin together. The 2026-12-02 `ca-certificates`/`openssl`
+upload — which invalidated every downstream checksum in that archive at once
+and forced a full re-pin — is the standing caution: partial refreshes produce
+one checksum failure at a time, while a full re-pin at one stamp fails
+visibly at the resolution gate. Native-lane reruns that re-fetch during a
+rotation (for example the bounded ancestry `git fetch` added for
+[#1076](https://github.com/Aelira-AI/aelira-core/issues/1076)) therefore read
+exactly one stamp, never a mixture.
+
 ## The rest of the dependency inventories
 
 Every package resolved in the supported runtime and contributor environments is

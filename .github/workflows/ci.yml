@@ -680,6 +680,7 @@ jobs:
         shell: bash
         env:
           AELIRA_NATIVE_ARCH: ${{ matrix.arch }}
+          AELIRA_TRUSTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           upstream="$RUNNER_TEMP/latexml-official-source"
@@ -690,10 +691,15 @@ jobs:
           test "$(/usr/bin/git -C "$upstream" rev-parse HEAD)" = 0db6f47ea859391f9099e6e25e7405afad8467bf
           test "$(/usr/bin/git -C "$upstream" rev-parse HEAD^{tree})" = 2693c0c65c86f6b36370af18496d8283cf4f73ea
           expected_tree=$(/usr/bin/git rev-parse HEAD^{tree})
+          trusted_args=()
+          if [ -n "${AELIRA_TRUSTED_HEAD:-}" ]; then
+            trusted_args=(--trusted-head "${AELIRA_TRUSTED_HEAD}")
+          fi
           set +e
           bun runtime-security/latexml-native-ci/capture-retry.ts \
             --operator-repo "$GITHUB_WORKSPACE" --operator-ref "$GITHUB_SHA" \
             --operator-tree "$expected_tree" --source-kind public --remote-ref "$GITHUB_REF" \
+            ${trusted_args[@]+"${trusted_args[@]}"} \
             --architecture "$AELIRA_NATIVE_ARCH" --upstream-repo "$upstream" \
             --scratch "$RUNNER_TEMP/latexml-native-private" \
             --out "$RUNNER_TEMP/latexml-native-validated" --capture-input \
@@ -713,6 +719,7 @@ jobs:
           COMPONENT_OUTCOME: ${{ steps.component.outcome }}
           COMPONENT_EXIT: ${{ steps.component.outputs.exit_code }}
           AELIRA_INPUT_LOCK: ${{ matrix.input_lock }}
+          AELIRA_TRUSTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 -B - <<'PY'
           import sys
@@ -737,6 +744,8 @@ jobs:
                   ["/usr/bin/git", "rev-parse", "HEAD^{tree}"], text=True).strip()
               kind = os.environ["AELIRA_SOURCE_KIND"]
               remote = os.environ["GITHUB_REF"] if kind == "public" else None
+              trusted_head = os.environ.get("AELIRA_TRUSTED_HEAD") or None
+              assert trusted_head is None or re.fullmatch("[0-9a-f]{40}", trusted_head)
               assert arch in {"amd64", "arm64"} and kind in {"public", "synthetic"}
               assert re.fullmatch("[0-9a-f]{40}", revision)
               assert re.fullmatch("[0-9a-f]{40}", tree)
@@ -745,7 +754,7 @@ jobs:
               repo = Path(os.environ["GITHUB_WORKSPACE"])
               a = argparse.Namespace(operator_repo=repo, operator_ref=revision,
                                      operator_tree=tree, source_kind=kind, remote_ref=remote,
-                                     architecture=arch)
+                                     architecture=arch, trusted_head=trusted_head)
               # Authenticate every fixed selected Git source before importing candidate code.
               assert repo.is_absolute() and repo.resolve(strict=True) == repo
               def git(*args):
@@ -910,7 +919,9 @@ jobs:
                            "--operator-repo", str(repo), "--operator-ref", revision,
                            "--operator-tree", tree, "--source-kind", kind,
                            "--architecture", arch] + (
-                               ["--remote-ref", remote] if remote is not None else []),
+                               ["--remote-ref", remote] if remote is not None else []) + (
+                               ["--trusted-head", trusted_head]
+                               if trusted_head is not None else []),
                           capture_output=True, timeout=1800,
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
                       (temp / "latexml-native-footer-private.log").write_bytes(

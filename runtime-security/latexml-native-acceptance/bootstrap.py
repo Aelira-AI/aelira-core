@@ -55,6 +55,7 @@ def main() -> None:
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--operator-repo", required=True, type=Path)
     p.add_argument("--remote-ref")
+    p.add_argument("--trusted-head")
     a = p.parse_args()
     for digest in (a.transport_sha256, a.binding_sha256, a.runner_sha256):
         if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
@@ -62,6 +63,8 @@ def main() -> None:
     for oid in (a.operator_ref, a.operator_tree):
         if re.fullmatch(r"[0-9a-f]{40}", oid) is None:
             raise ValueError("external Git object identifier malformed")
+    if a.trusted_head is not None and re.fullmatch(r"[0-9a-f]{40}", a.trusted_head) is None:
+        raise ValueError("trusted pull request head malformed")
     if not (
         a.transport.is_absolute()
         and a.transport.is_file()
@@ -102,6 +105,25 @@ def main() -> None:
         != a.operator_tree
     ):
         raise ValueError("trusted selected Git identity mismatch")
+    def ancestor(first: str, second: str) -> bool:
+        if first == second:
+            return True
+
+        def check() -> bool:
+            try:
+                git("merge-base", "--is-ancestor", first, second)
+                return True
+            except ValueError:
+                return False
+
+        if check():
+            return True
+        try:
+            git("fetch", "--no-tags", "--depth", "2", "origin", second)
+        except ValueError:
+            return False
+        return check()
+
     if a.source_kind == "synthetic":
         if a.remote_ref is not None:
             raise ValueError("synthetic source cannot claim public remote ref")
@@ -109,10 +131,30 @@ def main() -> None:
         a.remote_ref is None
         or re.fullmatch(r"refs/(?:heads|tags|pull)/[A-Za-z0-9_./-]+", a.remote_ref)
         is None
-        or git("ls-remote", "--exit-code", "origin", a.remote_ref).decode().splitlines()
-        != [a.operator_ref + "\t" + a.remote_ref]
     ):
         raise ValueError("trusted public remote ref mismatch")
+    else:
+        # #1076: GitHub recomputes refs/pull/*/merge when the base advances, so
+        # the remote tip may legitimately differ from the event SHA on a rerun.
+        # With the trusted pull_request.head.sha from the event payload, ancestry
+        # replaces tip identity; other events keep exact equality.
+        lines = git("ls-remote", "--exit-code", "origin", a.remote_ref).decode().splitlines()
+        tip, sep, name = (lines[0].partition("\t") if len(lines) == 1 else ("", "", ""))
+        if sep != "\t" or name != a.remote_ref or re.fullmatch(r"[0-9a-f]{40}", tip) is None:
+            raise ValueError("trusted public remote ref mismatch")
+        if a.trusted_head is None:
+            if a.remote_ref.startswith("refs/pull/"):
+                raise ValueError("trusted pull request head required for pull request refs")
+            if tip != a.operator_ref:
+                raise ValueError("trusted public remote ref mismatch")
+        elif not ancestor(a.trusted_head, a.operator_ref):
+            raise ValueError(
+                "stale event: trusted pull request head "
+                + a.trusted_head
+                + " is not "
+                + a.operator_ref
+                + " or a descendant of it"
+            )
 
     def blob(name: str) -> bytes:
         raw = git("ls-tree", "-z", a.operator_ref, "--", name).split(b"\0")
