@@ -1877,7 +1877,7 @@
         }
       ],
       "status": "affected",
-      "reason": "Heap buffer overflow in the PostScript decoder. EPS and PDF graphics reads are policy-permitted by design on the LaTeXML graphics path, so a crafted EPS or PDF document embedded in authored LaTeX can reach the decoder: this row is accepted as affected, not dispositioned away. Execution is confined to the LaTeX sandbox — MAGICK_TIME_LIMIT=50, the 60-second latexmlpost timeout, the policy resource limits (memory 256MiB, map 512MiB, disk 1GiB, 2 threads, list length 32) and the worker container memory limit — on the containment pattern recorded for CVE-2026-109260 and CVE-2026-140374. Inputs are graphics embedded in authored documents, not unauthenticated uploads. Accepted pending the upstream 7.1.2-36 fix, for which no Debian trixie build exists.",
+      "reason": "Heap buffer overflow in the PostScript decoder. EPS and PDF graphics reads are policy-permitted by design on the LaTeXML graphics path, so a crafted EPS or PDF document embedded in authored LaTeX can reach the decoder: this row is accepted as affected, not dispositioned away. Execution is confined to the LaTeX sandbox \u2014 MAGICK_TIME_LIMIT=50, the 60-second latexmlpost timeout, the policy resource limits (memory 256MiB, map 512MiB, disk 1GiB, 2 threads, list length 32) and the worker container memory limit \u2014 on the containment pattern recorded for CVE-2026-109260 and CVE-2026-140374. Inputs are graphics embedded in authored documents, not unauthenticated uploads. Accepted pending the upstream 7.1.2-36 fix, for which no Debian trixie build exists.",
       "reviewed": "2026-12-04",
       "expires": "2027-02-02",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
@@ -2028,6 +2028,125 @@
       "reason": "libjson-xs-perl is present only as a TeX Live tool dependency; no Perl process in the image decodes untrusted JSON (decode-path flaws unreachable).",
       "reviewed": "2026-12-05",
       "expires": "2027-01-12",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140360",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "affected",
+      "reason": "Policy bypass in sub image search: a missing check lets the operation exceed the configured time limit, a denial-of-service path. ImageMagick runs only inside LaTeXML's latexmlpost on graphics embedded in authored LaTeX; any overrun is bounded by MAGICK_TIME_LIMIT=50, the 60-second latexmlpost timeout, the shipped policy time limit (50s, 2 threads), and the worker container memory limit. Denial of service only, no integrity or confidentiality impact; accepted pending the 7.1.2-36 upgrade tracked in issue #1078, on the resource-limit containment pattern recorded for CVE-2026-140374.",
+      "reviewed": "2026-12-08",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140363",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Heap buffer overflow in the EXR decoder via crafted images with large dimensions. The shipped policy denies every coder except PNG/JPEG/JPG read-write and EPS/PDF/PAM read, and EXR is not among them; EXR container bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered.",
+      "reviewed": "2026-12-08",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-140364",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "imagemagick",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7-common",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "imagemagick-7.q16",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libimage-magick-q16-perl",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickcore-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        },
+        {
+          "name": "libmagickwand-7.q16-10",
+          "installedVersion": "8:7.1.1.43+dfsg1-1+deb13u14"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Heap buffer over-write in the ICON decoder via crafted ICON images. The shipped policy denies every coder except PNG/JPEG/JPG read-write and EPS/PDF/PAM read, and ICON is not among them; ICON container bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered.",
+      "reviewed": "2026-12-08",
+      "expires": "2027-02-02",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     }
   ]
