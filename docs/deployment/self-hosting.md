@@ -53,7 +53,7 @@ Two Dockerfiles matter here:
   Node.js for Pa11y), copies the venv and the `ffmpeg` and `ffprobe` programs
   from its own FFmpeg 9.0.2 build, runs as a non-root
   `aelira` user, and starts via `entrypoint.sh`. Both the production and
-  development images pin Pa11y 9.0.1 and use the same digest-pinned Node 24
+  development images pin Pa11y 10.0.0 and use the same digest-pinned Node 24
   runtime. Their smoke gate requires Node 24.22.1 or later, and Puppeteer is
   prevented from downloading a second browser. Both images run one browser, the
   Chrome for Testing build pinned by version and SHA-256 in
