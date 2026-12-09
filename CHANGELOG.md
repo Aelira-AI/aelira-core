@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-09
+
+See the [release notes](docs/releases/v0.15.0.md) for operator actions and
+evidence limits.
+
 ### Security
 - Three further ImageMagick HIGH advisories with no Debian trixie fix are dispositioned for this release: CVE-2026-140360 accepted under resource-limit containment, CVE-2026-140363 and CVE-2026-140364 assessed not affected (EXR/ICON coders denied by the shipped ImageMagick policy).
 
@@ -16,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The six remaining unresolved HIGH advisories on the image gate were dispositioned on live production probes (2026-12-04) and a scanner-database-advanced re-scan: CVE-2026-34990 (`libcups2t64`: not affected, no `cupsd` daemon ships — only the texlive-chain client library, and the running container exposes no CUPS binary, process or listener) and the ImageMagick family fixed upstream only in 7.1.2-36 — CVE-2026-140370 (MAC decoder heap overflow: not affected, the shipped coder policy denies MAC and the document validator magic-byte allowlist rejects `.mac` bytes before ImageMagick runs), CVE-2026-140372 (HEIC decoder over-read: not affected, the HEIC/HEIF coder is denied and container bytes are rejected), CVE-2026-140378 (MSL decoder uninitialized pointer: not affected, MSL is entered only via an explicit script specifier no application code names), CVE-2026-140373 (PostScript decoder heap overflow: accepted affected — EPS and PDF reads are policy-permitted by design on the LaTeXML graphics path, contained by the LaTeX sandbox, `MAGICK_TIME_LIMIT=50`, the 60-second `latexmlpost` timeout and the container memory limit) and CVE-2026-140374 (MSVG resource exhaustion: accepted affected, denial of service bounded by the same limits), the accepted pair on the CVE-2026-109260 containment pattern. Disclosed in `docs/security/known-unfixed-advisories-0.15.0.md` with review expiry 2027-02-02; the upstream fixes — ImageMagick 7.1.2-36 and a Debian cups upload — are tracked at [#1078](https://github.com/Aelira-AI/aelira-core/issues/1078) and [#1080](https://github.com/Aelira-AI/aelira-core/issues/1080).
 
 - Bump `dompurify` in the dashboard lockfile from 3.4.18 to 3.5.0, the first patched release for GHSA-hrxw-jjj6-2g2j / CVE-2026-144292 (HIGH): a `SAFE_FOR_TEMPLATES` bypass in which a nested form element lets a template expression reassemble when sanitized output is reparsed; the caret range in `dashboard/package.json` already permits the fix, so only the lockfile entry moves, clearing the shipped-dependency npm audit on the dashboard surface ([#1082](https://github.com/Aelira-AI/aelira-core/pull/1082)).
-- The API image apt snapshot stamp moved from `20261113T203523Z` to `20261128T000000Z` and the runtime stage now pins `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3` and `libkrb5support0` at `1.21.3-5+deb13u2` and `libgpgme11t64` and `libgpgmepp6t64` at `1.24.2-3+deb13u1`, clearing the 56 HIGH MIT krb5 findings and the 2 gpgme findings (CVE-2026-129975) on the image gate; the fourteen now-obsolete krb5 rows are retired from `.trivy-unfixed-dispositions.json`.
+- The API image apt snapshot stamp moved from `20261113T203523Z` to `20261128T000000Z` and the runtime stage now pins `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3` and `libkrb5support0` at `1.21.3-5+deb13u2` and `libgpgme11t64` and `libgpgmepp6t64` at `1.24.2-3+deb13u1`, clearing the 56 HIGH MIT krb5 findings and the 2 gpgme findings (CVE-2026-129975) on the image gate; the fourteen now-obsolete krb5 rows are retired from `.trivy-unfixed-dispositions.json`. ([#1061](https://github.com/Aelira-AI/aelira-core/pull/1061)).
 - The two OpenSSL QUIC HIGH findings with no Debian trixie fix, CVE-2026-107494 and CVE-2026-124709, are dispositioned as not affected (the vulnerable QUIC code is in no execute path of the image, which runs no QUIC endpoint), disclosed in `docs/security/known-unfixed-advisories-0.14.0.md` with review expiry 2027-03-19.
 - The unfixed CRITICAL CVE-2026-129892 is removed at its source: the API image purges `libio-socket-ssl-perl` and `liblwp-protocol-https-perl`, which arrive only through `latexml` -> `libwww-perl` -> `liblwp-protocol-https-perl` and serve no code path (the image makes no outbound TLS request from Perl), and installs an empty `aelira-perl-tls-absent` package Providing `liblwp-protocol-https-perl` so `libwww-perl`'s dependency and apt dependency resolution in derived images stay satisfied, mirroring the xdg-utils stand-in; `scripts/verify_final_os_packages.py` pins both package absences and the stand-in's Provides contract at image build ([#1060](https://github.com/Aelira-AI/aelira-core/issues/1060)).
 - Upgrade the transitive `glob` pulled in by `mocha` in the CLI to 14.0.6 via a scoped package override, resolving the denial-of-service in which attacker-influenced `ignore` patterns skipped the `braceExpandMax` cap applied to `pattern` values (CVE-2026-137196, GHSA-qxr8-q827-836c). `mocha` constrains `glob` to `^13.0.0`, so the override is scoped to `mocha` only, mirroring the earlier `minimatch` scoping; the CLI's test harness is the sole consumer of this dependency ([#232](https://github.com/Aelira-AI/aelira-core/security/dependabot/232)).
@@ -54,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   deliberate missing-version apt error (run 46812072881), and the recipe's documented ritual
   moves version and stamp together. Ubuntu's own 0.4 patch stack remains the only applied
   source of CVE fixes — no Aelira overlay patch was re-applied — and `inputs.sha256` now
-  records the 0.4 dsc and debian tarball hashes.
+  records the 0.4 dsc and debian tarball hashes ([#1073](https://github.com/Aelira-AI/aelira-core/pull/1073)).
 
 - The production image's runtime apt now resolves from one fixed Debian snapshot: a single `ARG APT_SNAPSHOT=20261113T203523Z` above the first `FROM` in `Dockerfile` drives a rewrite of the runtime stage's apt sources to `snapshot.debian.org/archive/debian/` and `/archive/debian-security/` for `trixie`, `trixie-updates` and `trixie-security` (waiving only the archives' short `Valid-Until` expiry, the precedent set by the xdg snapshot in `runtime-security/xdg/prepare-client.sh`; signed `InRelease` files are still verified against the archive keyring), `docker/debian-backports/build-backport.sh` honors the same stamp from the environment for its `apt-get update` and `build-dep` path, and the bounded `apt-get upgrade` is kept because against the pinned archive it deterministically converges an older base image onto the snapshot's package set. The stamp was chosen as the newest archive first-entry date among the package versions the runtime installs now (driven by `libpq5` 17.12-0+deb13u1) and verified by running `apt-get -s install` of all 69 explicitly installed runtime packages at their exact current versions inside the pinned base image on both `linux/amd64` and `linux/arm64` with exit 0 and unchanged versions; the refresh procedure is documented inline above the `ARG` and in `docs/DEPENDENCIES.md` ([#958](https://github.com/Aelira-AI/aelira-core/issues/958)).
 - The xdg native-package build now runs each role-preparation phase (base-image pull, toolchain container run, builder commit) with a bounded two-attempt loop: an exit 137 (runner OOM kill on shared arm64 runners) or a docker daemon error (exit 125) re-runs the phase once, any other exit still fails immediately with its own code so a genuine build error is never masked, and per-attempt receipts plus an attempt-numbered build-status phase identify which attempt died ([#933](https://github.com/Aelira-AI/aelira-core/issues/933)). A docker-shim test (`runtime-security/xdg/test-build-retry.sh`, run first in the xdg CI job) proves pass-through, recovery, exhaustion, and fail-fast behavior without touching a real daemon; the change is CI-tooling only and has no user-facing effect.
@@ -76,6 +81,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A web scan no longer fails as a whole when a required subresource (script, stylesheet, image, or font) is served through an HTTP redirect: the browser route guard now follows redirects with the shared validating transport, which re-checks the public-address rule at every hop and enforces the five-hop cap while dropping credentials on cross-origin hops, so a chain touching a private, loopback, link-local, or metadata target is still refused before the offending hop connects; the browser is fulfilled with the final body under the original request URL because the guard protects reachability rather than URL bookkeeping, and a redirect chain that touches a private target still aborts scoring exactly as before ([#800](https://github.com/Aelira-AI/aelira-core/issues/800)).
 - Alt text that is only a file name (`IMG_0042.jpg`, `nature1.png`) or an authoring-tool placeholder (`Picture 3`, `image001`, `Screenshot`) no longer passes as a description: the DOCX, XLSX and web-code image scanners and the PDF image checker now apply the same placeholder test the PPTX scanner shipped with, so such images are reported as missing alt text with wording that names the existing text as a filename or placeholder, while an explicit empty alt keeps its decorative meaning ([#719](https://github.com/Aelira-AI/aelira-core/issues/719)).
 - CI journey stacks generate the token encryption key as a Fernet-native URL-safe key, ending intermittent OAuth callback 500s under cryptography 51.x strict key parsing (follow-up to #1113).
+
+### Dependencies
+
+- fix(docker): pin runtime apt to snapshot.debian.org (https://github.com/Aelira-AI/aelira-core/pull/1030)
+- chore(ci): retire the picomatch audit exception advisory withdrawn (https://github.com/Aelira-AI/aelira-core/pull/1038)
+- chore(deps): bump the dashboard-npm-minor-patch group in /dashboard with 9 updates (https://github.com/Aelira-AI/aelira-core/pull/1044)
+- chore(deps): bump the cli-npm-minor-patch group in /cli with 4 updates (https://github.com/Aelira-AI/aelira-core/pull/1045)
+- chore(deps): bump actions/dependency-review-action from 5.0.0 to 5.0.1 in the actions-minor-patch group (https://github.com/Aelira-AI/aelira-core/pull/1046)
+- chore(deps): bump the pip-minor-patch group with 25 updates (https://github.com/Aelira-AI/aelira-core/pull/1047)
+- chore(deps): bump pyee from 13.0.0 to 16.1.0 (https://github.com/Aelira-AI/aelira-core/pull/1048)
+- fix(security): upgrade libxml2 in the dashboard image allowlist (https://github.com/Aelira-AI/aelira-core/pull/1052)
+- chore(deps): bump sentry-sdk from 2.75.0 to 3.0.0 (https://github.com/Aelira-AI/aelira-core/pull/1059)
+- security(image): refresh apt snapshot for krb5/gpgme fixes and disposition openssl findings (https://github.com/Aelira-AI/aelira-core/pull/1061)
+- ci: accept the fixture pins mirror as a dependency-only change (https://github.com/Aelira-AI/aelira-core/pull/1065)
+- security: retire the expired msgpack/setuptools trivy exemptions (https://github.com/Aelira-AI/aelira-core/pull/1067)
+- security(deps): scope glob override under mocha to fix ghsa-qxr8-q827-836c (https://github.com/Aelira-AI/aelira-core/pull/1070)
+- security(image): rebuild libexpat1 for cve-2026-137992 and disposition six high advisories (https://github.com/Aelira-AI/aelira-core/pull/1081)
+- fix(deps): bump dompurify to 3.5.0 for ghsa-hrxw-jjj6-2g2j (https://github.com/Aelira-AI/aelira-core/pull/1082)
+- fix(dashboard): upgrade busybox trio for cve-2026-140044 (https://github.com/Aelira-AI/aelira-core/pull/1083)
+- fix(deps): pin opentelemetry-api below 1.46 for fastapi telemetry compatibility (https://github.com/Aelira-AI/aelira-core/pull/1088)
+- fix(deps): bump cross-spawn to 7.1.2 in dashboard and cli lockfiles (https://github.com/Aelira-AI/aelira-core/pull/1091)
+- ci(dependabot): ignore opentelemetry-api pending fastapi compatibility (https://github.com/Aelira-AI/aelira-core/pull/1092)
+- chore(deps): bump filelock from 4.2.12 to 4.3.0 (https://github.com/Aelira-AI/aelira-core/pull/1093)
+- chore(deps): bump the actions-minor-patch group across 1 directory with 3 updates (https://github.com/Aelira-AI/aelira-core/pull/1094)
+- chore(deps): bump the dashboard-npm-minor-patch group across 1 directory with 14 updates (https://github.com/Aelira-AI/aelira-core/pull/1095)
+- chore(deps): bump the cli-npm-minor-patch group across 1 directory with 6 updates (https://github.com/Aelira-AI/aelira-core/pull/1096)
+- chore(deps): bump the pip-minor-patch group across 1 directory with 38 updates (https://github.com/Aelira-AI/aelira-core/pull/1099)
+- security(deps): disposition 2026-12 high findings as not_affected (python3.13 cli, json::xs) (https://github.com/Aelira-AI/aelira-core/pull/1105)
+- chore(deps): bump @oclif/core from 5.1.13 to 5.1.15 in /cli in the cli-npm-minor-patch group (https://github.com/Aelira-AI/aelira-core/pull/1109)
+- chore(deps): bump the dashboard-npm-minor-patch group in /dashboard with 4 updates (https://github.com/Aelira-AI/aelira-core/pull/1110)
+- chore(deps): bump the pip-minor-patch group with 13 updates (https://github.com/Aelira-AI/aelira-core/pull/1111)
+- chore(deps): bump cryptography from 50.0.2 to 51.0.0 (https://github.com/Aelira-AI/aelira-core/pull/1112)
+- fix(deps): move av off yanked 18.1.0 to 18.1.1 (https://github.com/Aelira-AI/aelira-core/pull/1116)
+- fix(deps): rotate expat native recipe to 2.7.4-1ubuntu0.5 at snapshot 20261208t000000z (https://github.com/Aelira-AI/aelira-core/pull/1119)
+- fix(pa11y): move runtime to pa11y 10 and drop the zod override (https://github.com/Aelira-AI/aelira-core/pull/1120)
 
 ## [0.14.0] - 2026-11-15
 

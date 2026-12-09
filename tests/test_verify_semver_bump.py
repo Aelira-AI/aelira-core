@@ -456,3 +456,22 @@ def test_negative_control_0_14_0_is_refused_as_a_patch() -> None:
     assert report.errors
     message = "\n".join(report.errors)
     assert "'### Changed'" in message
+
+
+def test_real_changelog_passes_as_0_15_0_after_0_14_0() -> None:
+    report = gate.check_release("0.15.0", "0.14.0", REAL_CHANGELOG, [])
+    assert report.errors == []
+    assert report.actual == "minor"
+    assert report.required == "minor"
+
+
+def test_negative_control_0_15_0_is_refused_as_a_patch() -> None:
+    report = gate.check_release(
+        "0.14.1",
+        "0.14.0",
+        REAL_CHANGELOG.replace("## [0.15.0] - ", "## [0.14.1] - ", 1),
+        [],
+    )
+    assert report.errors
+    message = "\n".join(report.errors)
+    assert "'### Changed'" in message
