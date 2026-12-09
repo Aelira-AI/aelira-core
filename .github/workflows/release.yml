@@ -226,13 +226,28 @@ jobs:
           }
           CYCLONEDX=(release-assets/*.cdx.json)
           SPDX=(release-assets/*.spdx.json)
-          gh release create "$TAG_NAME" \
-            "${CYCLONEDX[@]}" \
-            "${SPDX[@]}" \
-            "${RELEASE_ARGS[@]}" \
-            --verify-tag \
-            --title "$TAG_NAME" \
-            --notes-file "$RELEASE_BODY_PATH"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            # A failed run re-executed after the release was already created
+            # (e.g. a later step such as the marketing sync failed). Re-apply
+            # the same authoritative state: body from the checked-in file and
+            # every SBOM asset re-uploaded, so the rerun finishes the steps
+            # that failed instead of stopping on a duplicate-release error.
+            gh release edit "$TAG_NAME" \
+              --title "$TAG_NAME" \
+              --notes-file "$RELEASE_BODY_PATH"
+            gh release upload "$TAG_NAME" \
+              "${CYCLONEDX[@]}" \
+              "${SPDX[@]}" \
+              --clobber
+          else
+            gh release create "$TAG_NAME" \
+              "${CYCLONEDX[@]}" \
+              "${SPDX[@]}" \
+              "${RELEASE_ARGS[@]}" \
+              --verify-tag \
+              --title "$TAG_NAME" \
+              --notes-file "$RELEASE_BODY_PATH"
+          fi
 
       - name: Sync release metadata to marketing site
         env:
