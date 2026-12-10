@@ -2031,6 +2031,38 @@
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     },
     {
+      "id": "CVE-2026-129113",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libjson-xs-perl",
+          "installedVersion": "4.040-1~deb13u1"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "JSON::XS before 4.05 corrupts the incremental buffer length in incr_skip after a top-level number, letting a later incr_text read hit perl uncatchable out-of-memory exit; reachable only by perl consumers driving the incremental parsing API (incr_parse/incr_skip/incr_text) with peer-supplied input. The module ships in this image only as a TeX Live tool dependency; no Perl process decodes untrusted JSON and none uses the incremental parsing API.",
+      "reviewed": "2026-12-10",
+      "expires": "2027-01-12",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-129114",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libjson-xs-perl",
+          "installedVersion": "4.040-1~deb13u1"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "JSON::XS before 4.05 writes one byte past a heap buffer when appending a one-byte chunk in incr_parse (buffer growth reserves no room for the terminating NUL); reachable only by perl consumers streaming peer-supplied input through the incremental parsing API. The module ships in this image only as a TeX Live tool dependency; no Perl process decodes untrusted JSON and none uses the incremental parsing API.",
+      "reviewed": "2026-12-10",
+      "expires": "2027-01-12",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
       "id": "CVE-2026-140360",
       "osFamily": "debian",
       "packages": [

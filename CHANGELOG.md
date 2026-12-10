@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Two further JSON::XS HIGH advisories with no Debian trixie fix are dispositioned as not affected: CVE-2026-129113 (incremental buffer length corrupted in `incr_skip` after a top-level number, letting a later `incr_text` read hit perl's uncatchable out-of-memory exit) and CVE-2026-129114 (one-byte heap write when appending a one-byte chunk in `incr_parse`); both are reachable only by perl consumers driving the incremental parsing API with peer-supplied input, and `libjson-xs-perl` ships in the image only as a TeX Live tool dependency with no Perl process decoding untrusted JSON.
+
 ## [0.15.0] - 2026-12-09
 
 See the [release notes](docs/releases/v0.15.0.md) for operator actions and
