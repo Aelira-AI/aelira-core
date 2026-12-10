@@ -56,8 +56,15 @@ else
 fi
 
 # Turn a degraded mirror fetch into a bounded, retried failure: 20 seconds
-# per connection attempt, five attempts before apt gives the URI up.
-apt_opts=(-o APT::Acquire::Retries=5 -o Acquire::http::Timeout=20)
+# per connection attempt on either transport (the pinned snapshot is https;
+# with only the http key set it sat on apt's 300-second default), five
+# attempts per URI. Note the option key: Acquire::Retries is the key
+# documented in apt.conf(5), and apt silently ignores keys it does not
+# define -- the previous APT::Acquire::Retries spelling was such a key, so
+# apt retried nothing at this layer and every step below leaned solely on
+# its outer timeout. Acquire::Retries::Delay is honored only by builds
+# that define it and ignored elsewhere.
+apt_opts=(-o Acquire::Retries=5 -o Acquire::Retries::Delay=10 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
 
 # run_step <label> <timeout-seconds> <provenance-log> <command...>
 # The provenance log keeps its existing name and contract; the same output
@@ -91,6 +98,42 @@ try_step() {
     return "$status"
   fi
   echo "xrender-prepare: $label: done"
+}
+
+# retry_step <label> <attempts> <per-attempt-timeout> <provenance-log> <command...>
+# try_step's shape retried a bounded number of times, run_step's shape when
+# the bound is used up (same loud exit with the last status, so no gate is
+# weakened -- only a hard per-attempt timeout becomes a soft one). This is
+# the layer the 2026-12-10 amd64 degradation defeated: the amd64 prepare of
+# run 48482391217 died inside online-preparation against the throttled
+# snapshot during a window when the sibling expat recipe lost its tool
+# install to a single-attempt 124; every apt acquisition step here had one
+# attempt and no working apt-level retry. Partials in /var/cache/apt carry
+# across attempts, so a retry resumes the download rather than restarting
+# it. Attempt 2+ writes its log to <log>.retryN so the provenance keeps
+# every attempt visible.
+retry_step() {
+  local label=$1 attempts=$2 limit=$3 log=$4 status=0 attempt=1 attempt_log
+  shift 4
+  while :; do
+    if (( attempt == 1 )); then
+      attempt_log="$log"
+    else
+      attempt_log="$log.retry$attempt"
+    fi
+    status=0
+    try_step "$label (attempt $attempt/$attempts)" "$limit" "$attempt_log" "$@" || status=$?
+    if (( status == 0 )); then
+      return 0
+    fi
+    if (( attempt >= attempts )); then
+      echo "xrender-prepare: $label: FAILED with status $status after $attempts attempts" >&2
+      exit "$status"
+    fi
+    echo "xrender-prepare: $label: retrying in 30s (attempt $(( attempt + 1 ))/$attempts)"
+    sleep 30
+    attempt=$(( attempt + 1 ))
+  done
 }
 source_index=1
 
@@ -132,9 +175,12 @@ if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
   # sources to the pinned https snapshot. Every fetch after this block
   # is timestamp-pinned and carries Acquire::https::CAInfo so apt uses
   # the freshly regenerated bundle rather than any stale default.
-  run_step 'apt-get update for CA bootstrap' 300 /provenance/ca-bootstrap-update.log \
+  # Two bounded attempts each. These hit the LIVE mirrors while the
+  # snapshot carries everything else, but a single 300s timeout here loses
+  # the whole prepare just the same, so a transient failure gets a resume.
+  retry_step 'apt-get update for CA bootstrap' 2 300 /provenance/ca-bootstrap-update.log \
     apt-get "${apt_opts[@]}" update -o APT::Update::Error-Mode=any
-  run_step 'ca-certificates from live mirrors' 300 /provenance/ca-bootstrap-install.log \
+  retry_step 'ca-certificates from live mirrors' 2 300 /provenance/ca-bootstrap-install.log \
     apt-get "${apt_opts[@]}" install -y ca-certificates
   sed -i "s|^URIs: http://archive.ubuntu.com/ubuntu/$|URIs: https://snapshot.ubuntu.com/ubuntu/${snapshot_stamp}/|; s|^URIs: http://security.ubuntu.com/ubuntu/$|URIs: https://snapshot.ubuntu.com/ubuntu/${snapshot_stamp}/|" \
     /etc/apt/sources.list.d/ubuntu.sources
@@ -156,13 +202,29 @@ if ! try_step 'apt-get update' 900 /provenance/apt-update.log \
     echo "xrender-prepare: pinned-snapshot update failed; retrying with binary indexes only (source-index outage mode)"
     sed -i 's/^Types: deb deb-src$/Types: deb/' /etc/apt/sources.list.d/ubuntu.sources
     source_index=0
-    run_step 'apt-get update (binary indexes only)' 900 /provenance/apt-update-binary.log \
+    # The amd64 failure of run 48482391217 was an exit 1 (apt-level index
+    # failure, not a timeout) ~17 minutes into this online-preparation,
+    # i.e. inside this update chain; a fallback that gets one attempt
+    # inherits the same single point of failure, so it retries like every
+    # other acquisition step.
+    retry_step 'apt-get update (binary indexes only)' 2 900 /provenance/apt-update-binary.log \
       apt-get "${apt_opts[@]}" update -o APT::Update::Error-Mode=any
   else
     exit 1
   fi
 fi
-run_step 'install build tooling and libxrender' 900 /provenance/tool-install.log \
+# The single 900s attempt died in the 2026-12-10 snapshot.ubuntu.com
+# degradation window (amd64 online-preparation of run 48482391217) when the
+# mirror answered 200 but throttled sustained throughput. Three bounded
+# 900s attempts with 30s backoff; partial downloads carry across attempts.
+# Budget: the prepare marker wall is 35 minutes (prepare_deadline =
+# container start + 2100 in build.sh), inside the job's 150-minute
+# timeout-minutes. The step ceiling (3*900 + 2*30 = 2760s) can overrun
+# that wall just as the old single attempt plus the update chain above it
+# already could; the wall stays the final bound, fires before the job cap,
+# and names the stalled step. Every inner attempt (900s) fails and retries
+# well before either outer bound.
+retry_step 'install build tooling and libxrender' 3 900 /provenance/tool-install.log \
   apt-get "${apt_opts[@]}" install -y --no-install-recommends \
   build-essential debhelper dpkg-dev fakeroot quilt python3 binutils \
   libxrender1=1:0.9.12-1build1 libxrender-dev=1:0.9.12-1build1 libx11-dev libxext-dev \
@@ -174,10 +236,17 @@ cd /source-input
 # per-file retries. Either path ends at sha256sum -c against the reviewed
 # inputs.sha256 on the next line, unchanged.
 if (( source_index )); then
-  run_step 'download libxrender 1:0.9.12-1build1 source' 600 /provenance/source-fetch.log \
+  retry_step 'download libxrender 1:0.9.12-1build1 source' 3 600 /provenance/source-fetch.log \
     apt-get "${apt_opts[@]}" source --download-only libxrender=1:0.9.12-1build1
 else
-  run_step 'fetch pinned libxrender source from the snapshot pool' 600 /provenance/source-pool-fetch.log \
+  # One outer attempt by design: a heredoc-fed script cannot be replayed
+  # across retry_step attempts (a second attempt would read an empty
+  # stdin and exit 0 without fetching anything), so the durability lives
+  # inside the script -- nine per-file attempts with 20s waits, carried by
+  # the 900s outer bound. The 48482391217 exit 1 (sys.exit(str) is exit 1)
+  # fits this loop exhausting mid-outage. sha256sum -c below stays the
+  # authority either way.
+  run_step 'fetch pinned libxrender source from the snapshot pool' 900 /provenance/source-pool-fetch.log \
     python3 - "https://snapshot.ubuntu.com/ubuntu/${snapshot_stamp}/" main/libx/libxrender <<'AELIRA-POOL-FETCH'
 import pathlib, sys, time, urllib.request
 base, directory = sys.argv[1], sys.argv[2]
@@ -187,7 +256,7 @@ for line in pathlib.Path("/recipe/inputs.sha256").read_text().splitlines():
         continue
     name = parts[1]
     url = base.rstrip("/") + "/pool/" + directory + "/" + name
-    for attempt in range(1, 7):
+    for attempt in range(1, 10):
         try:
             with urllib.request.urlopen(url, timeout=60) as response:
                 data = response.read()
@@ -195,14 +264,14 @@ for line in pathlib.Path("/recipe/inputs.sha256").read_text().splitlines():
             print(f"fetched {name} ({len(data)} bytes)", flush=True)
             break
         except Exception as error:
-            print(f"attempt {attempt}/6 for {name} failed: {error}", flush=True)
+            print(f"attempt {attempt}/9 for {name} failed: {error}", flush=True)
             time.sleep(20)
     else:
         sys.exit(f"pinned snapshot pool unreachable for {name}")
 AELIRA-POOL-FETCH
 fi
 sha256sum -c /recipe/inputs.sha256 > /provenance/source-hashes.log
-run_step 'install build dependencies' 900 /provenance/build-dep.log \
+retry_step 'install build dependencies' 3 900 /provenance/build-dep.log \
   apt-get "${apt_opts[@]}" build-dep -y ./libxrender_0.9.12-1build1.dsc
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > /provenance/toolchain-packages.tsv
 awk -F '\t' 'NR == FNR {base[$1] = $2 FS $3; next} !($1 in base) || base[$1] != $2 FS $3' \
@@ -211,15 +280,27 @@ awk -F '\t' 'NR == FNR {base[$1] = $2 FS $3; next} !($1 in base) || base[$1] != 
 mkdir -p /provenance/toolchain-debs
 cd /provenance/toolchain-debs
 # Each package download is its own bounded step: 300 seconds per package,
-# with the failure naming the package that could not be fetched. Large
-# compiler debs need minutes on a mildly degraded mirror, while
-# APT::Acquire::Retries=5 with Acquire::http::Timeout=20 still kills a
-# truly dead connection in about 100 seconds.
-echo 'xrender-prepare: toolchain downloads: starting (300s per package)'
+# TWO bounded attempts, with the failure naming the package that could not
+# be fetched. Large compiler debs need minutes on a mildly degraded mirror;
+# the second attempt resumes the first one's partial file under
+# /var/cache/apt/archives, and Acquire::Retries=5 with
+# Acquire::http::Timeout=20 still kills a truly dead connection in about
+# 100 seconds.
+echo 'xrender-prepare: toolchain downloads: starting (2 attempts of 300s per package)'
 while IFS="$(printf '\t')" read -r package version architecture; do
   status=0
-  timeout -k 15 300 apt-get "${apt_opts[@]}" download "$package:$architecture=$version" 2>&1 \
-    | tee -a /provenance/toolchain-download.log || status=$?
+  for attempt in 1 2; do
+    status=0
+    timeout -k 15 300 apt-get "${apt_opts[@]}" download "$package:$architecture=$version" 2>&1 \
+      | tee -a /provenance/toolchain-download.log || status=$?
+    if (( status == 0 )); then
+      break
+    fi
+    echo "xrender-prepare: toolchain download attempt $attempt failed for $package $version $architecture (status $status)"
+    if (( attempt < 2 )); then
+      sleep 15
+    fi
+  done
   if (( status != 0 )); then
     echo "xrender-prepare: toolchain download FAILED for $package $version $architecture (status $status)" >&2
     tail -n 20 /provenance/toolchain-download.log >&2 || true
