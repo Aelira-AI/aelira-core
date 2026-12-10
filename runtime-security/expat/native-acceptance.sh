@@ -31,8 +31,23 @@ if [[ -z "$builder" ]]; then
   # timeout fired at 30 minutes with exit 124, and the builder image was
   # never committed.
   prepare_started=$(date +%s)
+  # Stamp-pinned deb cache (see prepare-native.sh): when AELIRA_EXPAT_DEB_CACHE
+  # names a host directory holding the snapshot-pinned .deb/.lists/source
+  # inputs, mount it read-write at /deb-cache and tell the container its
+  # mount point. amd64 ONLY: arm64 fetches from the live ports mirrors
+  # (snapshot.ubuntu.com answers ports with 401), and caching those by stamp
+  # would silently serve stale debs. Unset or empty leaves this docker run
+  # byte-identical, which is the reviewer contract.
+  deb_cache_env=()
+  deb_cache_mount=()
+  if [[ "$arch" = amd64 && -n "${AELIRA_EXPAT_DEB_CACHE:-}" ]]; then
+    mkdir -p "$AELIRA_EXPAT_DEB_CACHE"
+    deb_cache_env=( -e AELIRA_EXPAT_DEB_CACHE=/deb-cache )
+    deb_cache_mount=( -v "$AELIRA_EXPAT_DEB_CACHE:/deb-cache" )
+  fi
   timeout 10m docker run --name "$prepare_name" --detach --platform "linux/$arch" \
     --cpus 4 --memory 8g --pids-limit 512 -e AELIRA_EXPAT_HOST_ARCH="$arch" \
+    ${deb_cache_env[@]+"${deb_cache_env[@]}"} ${deb_cache_mount[@]+"${deb_cache_mount[@]}"} \
     -v "$recipe_dir:/recipe:ro" -v "$source_dir:/source-input" \
     -v "$output/provenance:/provenance" "$base" /bin/bash /recipe/prepare-native.sh
   prepare_deadline=$(( prepare_started + 2700 ))

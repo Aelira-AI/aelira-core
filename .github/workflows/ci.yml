@@ -85,13 +85,31 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Restore the stamp-pinned deb cache (amd64 only)
+        id: debs-cache
+        if: matrix.arch == 'amd64'
+        # Snapshot pins are immutable, so the same stamp always means the
+        # same bytes: one mirror fetch per stamp, not per PR. The key names
+        # the snapshot_stamp pinned in runtime-security/expat/prepare-native.sh
+        # and must rotate with it.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/aelira-deb-cache-expat
+          key: aelira-debs-expat-20261208T000000Z-amd64-v1
       - name: Authenticate source, repeat offline native builds, and probe installed package
         env:
           AELIRA_EXPAT_EXPECT_ARCH: ${{ matrix.arch }}
           AELIRA_EXPAT_OUTPUT: ${{ runner.temp }}/expat-native-acceptance
+          AELIRA_EXPAT_DEB_CACHE: ${{ matrix.arch == 'amd64' && format('{0}/aelira-deb-cache-expat', runner.temp) || '' }}
         run: |
           mkdir -p "$AELIRA_EXPAT_OUTPUT"
           bash runtime-security/expat/native-acceptance.sh
+      - name: Save the stamp-pinned deb cache (amd64 first miss only)
+        if: matrix.arch == 'amd64' && steps.debs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/aelira-deb-cache-expat
+          key: ${{ steps.debs-cache.outputs.cache-primary-key }}
       - name: Record native Docker storage identity
         if: always()
         env:
@@ -216,9 +234,22 @@ jobs:
     steps:
       - id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Restore the stamp-pinned deb cache (amd64 only)
+        id: debs-cache
+        if: matrix.arch == 'amd64'
+        # Snapshot pins are immutable, so the same stamp always means the
+        # same bytes: one mirror fetch per stamp, not per PR. The key names
+        # the snapshot_stamp pinned in runtime-security/xrender/prepare-native.sh
+        # and must rotate with it.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/aelira-deb-cache-xrender
+          key: aelira-debs-xrender-20261203T000000Z-amd64-v1
       - name: Build and test native Xrender packages
         id: build
         shell: bash
+        env:
+          AELIRA_XRENDER_DEB_CACHE: ${{ matrix.arch == 'amd64' && format('{0}/aelira-deb-cache-xrender', runner.temp) || '' }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -240,6 +271,12 @@ jobs:
             cat "$RUNNER_TEMP/xrender-native-output/build-status.json"
           fi
           exit "$result"
+      - name: Save the stamp-pinned deb cache (amd64 first miss only)
+        if: matrix.arch == 'amd64' && steps.debs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/aelira-deb-cache-xrender
+          key: ${{ steps.debs-cache.outputs.cache-primary-key }}
       - name: Export Xrender component evidence
         if: always() && steps.checkout.outcome == 'success'
         shell: bash
