@@ -83,6 +83,14 @@ paths. Debian trixie ships 4.040 with no fixed version and no DSA, so the
 pinned snapshot carries 4.040-1~deb13u1. Reviewed 2026-12-05, review window
 closing 2027-01-12.
 
+Reported by the scanner 2026-12-10: two further HIGH flaws in the JSON::XS
+incremental parsing API — CVE-2026-129113 (buffer-length underflow in
+incr_skip after a top-level number) and CVE-2026-129114 (one-byte heap write
+when appending a one-byte chunk in incr_parse). Both are fixed upstream only
+in 4.05; Debian trixie has no fixed version, so the pinned snapshot still
+carries 4.040-1~deb13u1. They fall under the same reachability analysis as
+the 2026-12-05 batch. Reviewed 2026-12-10, review window closing 2027-01-12.
+
 `libjson-xs-perl` is present in the image only as a TeX Live tool dependency
 of the LaTeX pipeline. The flaws are reachable only from a Perl process that
 hands attacker-controlled JSON to JSON::XS's decoder; no Perl process in the
