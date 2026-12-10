@@ -75,6 +75,25 @@ run_step() {
   echo "xrender-prepare: $label: done"
 }
 
+# try_step shares run_step's shape but returns the status instead of
+# aborting, so a bounded fallback can follow a failed step. source_index
+# records the acquisition path: 1 = pinned source indexes (the norm),
+# 0 = snapshot pool files fetched directly because the source indexes
+# refused. Both paths end at the same reviewed inputs.sha256.
+try_step() {
+  local label=$1 limit=$2 log=$3 status=0
+  shift 3
+  echo "xrender-prepare: $label: starting (timeout ${limit}s)"
+  timeout -k 30 "$limit" "$@" 2>&1 | tee "$log" || status=$?
+  if (( status != 0 )); then
+    echo "xrender-prepare: $label: failed with status $status (fallback follows)" >&2
+    tail -n 20 "$log" >&2 || true
+    return "$status"
+  fi
+  echo "xrender-prepare: $label: done"
+}
+source_index=1
+
 # Reproducibility pin: amd64 fetches come from a timestamped snapshot of
 # the Ubuntu archive, so a mirror rotation or a pocket moving a pinned
 # version cannot kill this job. Override the stamp with
@@ -123,16 +142,65 @@ if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
   apt_opts+=(-o Acquire::https::CAInfo=/etc/ssl/certs/ca-certificates.crt)
 fi
 
-run_step 'apt-get update' 900 /provenance/apt-update.log \
-  apt-get "${apt_opts[@]}" update -o APT::Update::Error-Mode=any
+# A degraded snapshot source index must not kill an otherwise healthy
+# prepare. During the 2026-12-10 snapshot.ubuntu.com outage every
+# timestamp served 404 for source/Sources while binary indexes stayed
+# available (the amd64 Xrender job of run 48199593048 died in this
+# online-preparation phase). On the pinned flow, retry with binary
+# indexes only; the pinned source then arrives from the snapshot pool
+# below, verified against the reviewed inputs.sha256 either way. The
+# live-mirror reviewer contract keeps failing loudly here.
+if ! try_step 'apt-get update' 900 /provenance/apt-update.log \
+  apt-get "${apt_opts[@]}" update -o APT::Update::Error-Mode=any; then
+  if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
+    echo "xrender-prepare: pinned-snapshot update failed; retrying with binary indexes only (source-index outage mode)"
+    sed -i 's/^Types: deb deb-src$/Types: deb/' /etc/apt/sources.list.d/ubuntu.sources
+    source_index=0
+    run_step 'apt-get update (binary indexes only)' 900 /provenance/apt-update-binary.log \
+      apt-get "${apt_opts[@]}" update -o APT::Update::Error-Mode=any
+  else
+    exit 1
+  fi
+fi
 run_step 'install build tooling and libxrender' 900 /provenance/tool-install.log \
   apt-get "${apt_opts[@]}" install -y --no-install-recommends \
   build-essential debhelper dpkg-dev fakeroot quilt python3 binutils \
   libxrender1=1:0.9.12-1build1 libxrender-dev=1:0.9.12-1build1 libx11-dev libxext-dev \
   xvfb x11-utils
 cd /source-input
-run_step 'download libxrender 1:0.9.12-1build1 source' 600 /provenance/source-fetch.log \
-  apt-get "${apt_opts[@]}" source --download-only libxrender=1:0.9.12-1build1
+# Two acquisition paths, one authority: healthy source indexes resolve the
+# exact pinned version through apt; during a source-index outage the four
+# pinned input files come straight from the snapshot's pool paths with
+# per-file retries. Either path ends at sha256sum -c against the reviewed
+# inputs.sha256 on the next line, unchanged.
+if (( source_index )); then
+  run_step 'download libxrender 1:0.9.12-1build1 source' 600 /provenance/source-fetch.log \
+    apt-get "${apt_opts[@]}" source --download-only libxrender=1:0.9.12-1build1
+else
+  run_step 'fetch pinned libxrender source from the snapshot pool' 600 /provenance/source-pool-fetch.log \
+    python3 - "https://snapshot.ubuntu.com/ubuntu/${snapshot_stamp}/" main/libx/libxrender <<'AELIRA-POOL-FETCH'
+import pathlib, sys, time, urllib.request
+base, directory = sys.argv[1], sys.argv[2]
+for line in pathlib.Path("/recipe/inputs.sha256").read_text().splitlines():
+    parts = line.split()
+    if len(parts) != 2:
+        continue
+    name = parts[1]
+    url = base.rstrip("/") + "/pool/" + directory + "/" + name
+    for attempt in range(1, 7):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                data = response.read()
+            pathlib.Path(name).write_bytes(data)
+            print(f"fetched {name} ({len(data)} bytes)", flush=True)
+            break
+        except Exception as error:
+            print(f"attempt {attempt}/6 for {name} failed: {error}", flush=True)
+            time.sleep(20)
+    else:
+        sys.exit(f"pinned snapshot pool unreachable for {name}")
+AELIRA-POOL-FETCH
+fi
 sha256sum -c /recipe/inputs.sha256 > /provenance/source-hashes.log
 run_step 'install build dependencies' 900 /provenance/build-dep.log \
   apt-get "${apt_opts[@]}" build-dep -y ./libxrender_0.9.12-1build1.dsc

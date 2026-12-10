@@ -70,6 +70,27 @@ run_step() {
   echo "expat-prepare: $label: done"
 }
 
+# apt_opts gains the outage fallback flag below; source_index records which
+# source acquisition path this run takes: 1 = pinned source indexes (the
+# norm), 0 = snapshot pool files fetched directly because the source
+# indexes refused. Both paths end at the same reviewed inputs.sha256.
+source_index=1
+
+# try_step shares run_step's shape but returns the status instead of
+# aborting, so a bounded fallback can follow a failed step.
+try_step() {
+  local label=$1 limit=$2 log=$3 status=0
+  shift 3
+  echo "expat-prepare: $label: starting (timeout ${limit}s)"
+  timeout -k 30 "$limit" "$@" 2>&1 | tee "$log" || status=$?
+  if (( status != 0 )); then
+    echo "expat-prepare: $label: failed with status $status (fallback follows)" >&2
+    tail -n 20 "$log" >&2 || true
+    return "$status"
+  fi
+  echo "expat-prepare: $label: done"
+}
+
 # Reproducibility pin. The Ubuntu source version below and this snapshot
 # stamp move together and must be re-pinned in the same change; the pair
 # verified on 2026-12-08 is 20261208T000000Z plus 2.7.4-1ubuntu0.5,
@@ -118,8 +139,26 @@ if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
 fi
 
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > /provenance/base-packages.tsv
-run_step 'apt-get update' 900 /provenance/apt-update.log \
-  apt-get "${apt_opts[@]}" update
+# A degraded snapshot source index must not kill an otherwise healthy
+# prepare. During the 2026-12-10 snapshot.ubuntu.com outage every
+# timestamp served 404 for source/Sources while binary indexes stayed
+# available (run 48199593048 died on the 404 for
+# resolute-updates/main/source/Sources). On the pinned flow, retry with
+# binary indexes only; the pinned source then arrives from the snapshot
+# pool below, verified against the reviewed inputs.sha256 either way. The
+# live-mirror reviewer contract keeps failing loudly here.
+if ! try_step 'apt-get update' 900 /provenance/apt-update.log \
+  apt-get "${apt_opts[@]}" update; then
+  if [[ "$arch" = amd64 && -n "$snapshot_stamp" ]]; then
+    echo "expat-prepare: pinned-snapshot update failed; retrying with binary indexes only (source-index outage mode)"
+    sed -i 's/^Types: deb deb-src$/Types: deb/' /etc/apt/sources.list.d/ubuntu.sources
+    source_index=0
+    run_step 'apt-get update (binary indexes only)' 900 /provenance/apt-update-binary.log \
+      apt-get "${apt_opts[@]}" update
+  else
+    exit 1
+  fi
+fi
 # The TLS bundle package is installed here because on arm64 the
 # source-only snapshot stanza added next is an https fetch, and the arm64
 # base image has no current bundle of its own.
@@ -141,12 +180,60 @@ if [[ "$arch" = arm64 ]]; then
   fi
   printf '\nTypes: deb-src\nURIs: %s\nSuites: resolute-updates resolute-security\nComponents: main\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "$source_uri" >> /etc/apt/sources.list.d/ubuntu.sources
   grep '^URIs:' /etc/apt/sources.list.d/ubuntu.sources > /provenance/snapshot-pin.txt
-  run_step 'apt-get update with pinned source indexes' 900 /provenance/apt-update-sources.log \
-    apt-get "${apt_opts[@]}" update
+  # Same outage tolerance as the amd64 update above: if the pinned source
+  # stanza is what apt-get update chokes on, drop it (it is the file's
+  # last stanza) and continue; the pinned source arrives from the same
+  # snapshot's pool paths below.
+  if ! try_step 'apt-get update with pinned source indexes' 900 /provenance/apt-update-sources.log \
+    apt-get "${apt_opts[@]}" update; then
+    if [[ -z "$snapshot_stamp" ]]; then
+      exit 1
+    fi
+    echo "expat-prepare: pinned source-index update failed; continuing with binary indexes only (source-index outage mode)"
+    sed -i '/^Types: deb-src$/,$d' /etc/apt/sources.list.d/ubuntu.sources
+    source_index=0
+    run_step 'apt-get update (binary indexes only)' 900 /provenance/apt-update-binary.log \
+      apt-get "${apt_opts[@]}" update
+  fi
 fi
 cd /source-input
-run_step 'download expat 2.7.4-1ubuntu0.5 source' 600 /provenance/source-fetch.log \
-  apt-get "${apt_opts[@]}" source --download-only expat=2.7.4-1ubuntu0.5
+# Source acquisition has two paths and one authority. With the snapshot
+# source indexes healthy (the norm) apt resolves the exact pinned version
+# through them. During a source-index outage the three pinned input files
+# are fetched straight from the snapshot's pool paths with per-file
+# retries -- the arm64 lane of run 48199593048 lost the job to 503s on
+# these very pool files arriving through apt, hence the bounded attempts
+# here. Either path ends at sha256sum -c against the reviewed
+# inputs.sha256 on the next line, so a moved or corrupted file fails the
+# build exactly as before.
+if (( source_index )); then
+  run_step 'download expat 2.7.4-1ubuntu0.5 source' 600 /provenance/source-fetch.log \
+    apt-get "${apt_opts[@]}" source --download-only expat=2.7.4-1ubuntu0.5
+else
+  run_step 'fetch pinned expat source from the snapshot pool' 600 /provenance/source-pool-fetch.log \
+    python3 - "https://snapshot.ubuntu.com/ubuntu/${snapshot_stamp}/" main/e/expat <<'AELIRA-POOL-FETCH'
+import pathlib, sys, time, urllib.request
+base, directory = sys.argv[1], sys.argv[2]
+for line in pathlib.Path("/recipe/inputs.sha256").read_text().splitlines():
+    parts = line.split()
+    if len(parts) != 2:
+        continue
+    name = parts[1]
+    url = base.rstrip("/") + "/pool/" + directory + "/" + name
+    for attempt in range(1, 7):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                data = response.read()
+            pathlib.Path(name).write_bytes(data)
+            print(f"fetched {name} ({len(data)} bytes)", flush=True)
+            break
+        except Exception as error:
+            print(f"attempt {attempt}/6 for {name} failed: {error}", flush=True)
+            time.sleep(20)
+    else:
+        sys.exit(f"pinned snapshot pool unreachable for {name}")
+AELIRA-POOL-FETCH
+fi
 sha256sum -c /recipe/inputs.sha256 > /provenance/source-hashes.log
 run_step 'install build dependencies' 900 /provenance/build-dep.log \
   apt-get "${apt_opts[@]}" build-dep -y ./expat_2.7.4-1ubuntu0.5.dsc

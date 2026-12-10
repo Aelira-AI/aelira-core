@@ -25,7 +25,7 @@
 #      architectures, and require the Get lines to come from
 #      snapshot.debian.org with the same versions.
 # See docs/DEPENDENCIES.md ("apt snapshot pinning").
-ARG APT_SNAPSHOT=20261128T000000Z
+ARG APT_SNAPSHOT=20261209T000000Z
 
 # CI passes its cache of pinned build inputs as this named context
 # (--build-context build-inputs=DIR). Without it the stage is empty and each
@@ -240,11 +240,11 @@ FROM python-expat-base AS runtime
 # Runtime apt resolves from one fixed Debian snapshot, the stamp declared by
 # the global ARG APT_SNAPSHOT at the top of this file. Every package version
 # this stage installs stays installable byte-for-byte at that stamp, so the
-# image can be rebuilt from the same inputs years later, and the twelve existing
-# version pins (libdav1d7, libmp3lame0, libvorbis0a, libvorbisenc2, libogg0,
-# libexpat1, libgssapi-krb5-2, libk5crypto3, libkrb5-3, libkrb5support0,
-# libgpgme11t64 and libgpgmepp6t64) can no longer be silently
-# invalidated by a mirror refresh.
+# image can be rebuilt from the same inputs years later, and the thirteen
+# existing version pins (libdav1d7, libmp3lame0, libvorbis0a, libvorbisenc2,
+# libogg0, libexpat1, libgssapi-krb5-2, libk5crypto3, libkrb5-3,
+# libkrb5support0, libgpgme11t64, libgpgmepp6t64 and libdbus-1-3) can no
+# longer be silently invalidated by a mirror refresh.
 # The base image's sources file is replaced outright; it points at live
 # mirrors and carries a commented-out older snapshot that is stale here.
 # Snapshot archives publish short Valid-Until headers, so these stanzas waive
@@ -318,7 +318,10 @@ RUN export SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" FORCE_SOURCE_DATE=1 \
     libatk-bridge2.0-0 \
     libcups2 \
     libdrm2 \
-    libdbus-1-3 \
+    # Pinned since 2026-12-10: CVE-2026-143951 (HIGH) is fixed at this
+    # version, and the pin makes any future archive drift fail the build
+    # instead of silently re-opening the finding.
+    libdbus-1-3=1.16.6-0+deb13u1 \
     libxkbcommon0 \
     libxcomposite1 \
     libxdamage1 \

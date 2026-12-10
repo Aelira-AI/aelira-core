@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The native Expat and Xrender prepare recipes survive a `snapshot.ubuntu.com` source-index outage: when the pinned snapshot refuses `apt-get update` the recipes retry with binary-only indexes and, if the source indexes are what failed, fetch the sha256-pinned source files straight from the snapshot's pool paths with bounded per-file retries. During the 2026-12-10 service degradation `snapshot.ubuntu.com` answered 404 for `source/Sources` at every timestamp and 503 for pool files at the pinned stamp while binary indexes stayed served, and because both recipes flip every apt stanza to `deb deb-src` under `set -eu`, that one upstream failure killed `apt-get update` and every dependent job (control run 48199593048: eight failed jobs, unfixable by rerun). Integrity is unchanged on either path — the reviewed `inputs.sha256` verification still runs after the fetch, the exact source version pins still fail loudly when a pocket moves, the `verify-provenance.py` signed replay accepts a pool-fetch run only with the prepare's `source-pool-fetch.log` as witness, and the live-mirror reviewer contract keeps failing loudly — only the availability degrades, visibly. The image gate additionally now names every unresolved row (`Unresolved finding: <severity> <CVE> <package> <version> (fix: …)`) instead of only counts, so the console alone identifies the required action ([#1132](https://github.com/Aelira-AI/aelira-core/issues/1132)).
+
+### Security
+- The API image apt snapshot stamp moved from `20261128T000000Z` to `20261209T000000Z` and `libdbus-1-3` is now an explicit runtime pin at `1.16.6-0+deb13u1`, fixing CVE-2026-143951 (HIGH) rather than dispositioning it — Debian ships the fix, so the row was never disposition-eligible under the gate's unfixed-only rule. Verified per the stamp-refresh procedure: all thirteen runtime version pins resolve unchanged at the new stamp on both architectures, the fixed `libdbus-1-3` `.deb` returns 200 at the new stamp and 404 at the old one, the three suite Release files serve on both archive paths, and a full diff of the installed set against the new indexes shows only `libdbus-1-3` and `libde265-0` moving, neither named by any disposition row ([#1132](https://github.com/Aelira-AI/aelira-core/issues/1132)).
+
 ## [0.15.0] - 2026-12-09
 
 See the [release notes](docs/releases/v0.15.0.md) for operator actions and
