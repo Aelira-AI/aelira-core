@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - The API image apt snapshot stamp moved from `20261128T000000Z` to `20261209T000000Z` and `libdbus-1-3` is now an explicit runtime pin at `1.16.6-0+deb13u1`, fixing CVE-2026-143951 (HIGH) rather than dispositioning it — Debian ships the fix, so the row was never disposition-eligible under the gate's unfixed-only rule. Verified per the stamp-refresh procedure: all thirteen runtime version pins resolve unchanged at the new stamp on both architectures, the fixed `libdbus-1-3` `.deb` returns 200 at the new stamp and 404 at the old one, the three suite Release files serve on both archive paths, and a full diff of the installed set against the new indexes shows only `libdbus-1-3` and `libde265-0` moving, neither named by any disposition row ([#1132](https://github.com/Aelira-AI/aelira-core/issues/1132)).
+- Two further JSON::XS HIGH advisories with no Debian trixie fix are dispositioned as not affected: CVE-2026-129113 (incremental buffer length corrupted in `incr_skip` after a top-level number, letting a later `incr_text` read hit perl's uncatchable out-of-memory exit) and CVE-2026-129114 (one-byte heap write when appending a one-byte chunk in `incr_parse`); both are reachable only by perl consumers driving the incremental parsing API with peer-supplied input, and `libjson-xs-perl` ships in the image only as a TeX Live tool dependency with no Perl process decoding untrusted JSON.
 
 ## [0.15.0] - 2026-12-09
 
