@@ -228,9 +228,7 @@ def test_actual_publication_steps_select_only_expected_channels(
         "npm",
     ]
     gh_calls = [c for c in calls if c["name"] == "gh"]
-    assert all(
-        c["args"][1] in {"view", "create", "edit", "upload"} for c in gh_calls
-    )
+    assert all(c["args"][1] in {"view", "create", "edit", "upload"} for c in gh_calls)
     version = tag[1:]
     alpha = "-alpha." in tag
     tags = [version] if alpha else [version, "1.2", "latest"]
