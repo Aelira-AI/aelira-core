@@ -237,13 +237,13 @@ jobs:
       - name: Sync release metadata to marketing site
         env:
           GH_TOKEN: ${{ github.token }}
-          SITE_TOKEN: ${{ secrets.AELIRA_SITE_TOKEN }}
+          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ -z "${SITE_TOKEN:-}" ]; then
-            echo "AELIRA_SITE_TOKEN secret is not configured; skipping marketing site sync."
+            echo "SITE_TOKEN secret is not configured; skipping marketing site sync."
             exit 0
           fi
 
