@@ -156,6 +156,12 @@ const fs = require('node:fs');
 fs.appendFileSync(process.env.CAPTURE_FILE, JSON.stringify({
   name: require('node:path').basename(process.argv[1]), args: process.argv.slice(2)
 }) + '\\n');
+// The release-workflow idempotency probe must fail until RELEASE_EXISTS=1,
+// mirroring `gh release view` on a tag with no GitHub Release yet.
+if (process.env.RELEASE_EXISTS !== '1' && process.argv[2] === 'release'
+    && process.argv[3] === 'view') {
+  process.exit(1);
+}
 """
     for name in ["docker", "npm", "gh"]:
         path = bin_dir / name
@@ -164,8 +170,19 @@ fs.appendFileSync(process.env.CAPTURE_FILE, JSON.stringify({
     return tmp_path
 
 
-@pytest.mark.parametrize("tag", ["v1.2.3", "v1.2.3-alpha.1", "v1.2.3-alpha.01"])
-def test_actual_publication_steps_select_only_expected_channels(publisher_sandbox, tag):
+@pytest.mark.parametrize(
+    "tag,release_exists",
+    [
+        ("v1.2.3", "0"),
+        ("v1.2.3", "1"),
+        ("v1.2.3-alpha.1", "0"),
+        ("v1.2.3-alpha.1", "1"),
+        ("v1.2.3-alpha.01", "0"),
+    ],
+)
+def test_actual_publication_steps_select_only_expected_channels(
+    publisher_sandbox, tag, release_exists
+):
     root = publisher_sandbox
     capture = root / "captured.jsonl"
     (root / "docs/releases" / f"{tag}.md").write_text("Synthetic release notes")
@@ -174,6 +191,7 @@ def test_actual_publication_steps_select_only_expected_channels(publisher_sandbo
         "PATH": str(root / "bin") + os.pathsep + os.environ["PATH"],
         "RUNNER_TEMP": str(root),
         "TAG_NAME": tag,
+        "RELEASE_EXISTS": release_exists,
         "CAPTURE_FILE": str(capture),
     }
     steps = [
@@ -203,7 +221,16 @@ def test_actual_publication_steps_select_only_expected_channels(publisher_sandbo
         assert not capture.exists(), "Invalid tags must reach no publisher"
         return
     calls = [json.loads(line) for line in capture.read_text().splitlines()]
-    assert [c["name"] for c in calls] == ["docker", "docker", "npm", "gh"]
+    # Channel gate: docker, docker, npm and nothing else outside GitHub.
+    assert [c["name"] for c in calls if c["name"] != "gh"] == [
+        "docker",
+        "docker",
+        "npm",
+    ]
+    gh_calls = [c for c in calls if c["name"] == "gh"]
+    assert all(
+        c["args"][1] in {"view", "create", "edit", "upload"} for c in gh_calls
+    )
     version = tag[1:]
     alpha = "-alpha." in tag
     tags = [version] if alpha else [version, "1.2", "latest"]
@@ -221,13 +248,29 @@ def test_actual_publication_steps_select_only_expected_channels(publisher_sandbo
         "--tag",
         "alpha" if alpha else "latest",
     ]
-    github_args = calls[3]["args"]
-    assert github_args[:3] == ["release", "create", tag]
-    assert "--verify-tag" in github_args
-    assert sum(v.endswith(".json") for v in github_args) == 7
-    assert ("--latest=false" in github_args) is alpha
-    assert ("--prerelease" in github_args) is alpha
-    assert ("--prerelease=false" in github_args) is not alpha
+    assert gh_calls[0]["args"][:3] == ["release", "view", tag]
+    if release_exists == "1":
+        # Rerun path: the probe succeeds and the step re-applies authoritative
+        # state over the existing release instead of creating a new one.
+        assert [c["args"][1] for c in gh_calls] == ["view", "edit", "upload"]
+        edit_args = gh_calls[1]["args"]
+        assert edit_args[:5] == ["release", "edit", tag, "--title", tag]
+        assert "--notes-file" in edit_args
+        upload_args = gh_calls[2]["args"]
+        assert upload_args[:3] == ["release", "upload", tag]
+        assert sum(v.endswith(".json") for v in upload_args) == 7
+        assert "--clobber" in upload_args
+    else:
+        # Fresh path: the probe fails and the single create carries the full
+        # asset set and channel-selection flags.
+        assert [c["args"][1] for c in gh_calls] == ["view", "create"]
+        github_args = gh_calls[1]["args"]
+        assert github_args[:3] == ["release", "create", tag]
+        assert "--verify-tag" in github_args
+        assert sum(v.endswith(".json") for v in github_args) == 7
+        assert ("--latest=false" in github_args) is alpha
+        assert ("--prerelease" in github_args) is alpha
+        assert ("--prerelease=false" in github_args) is not alpha
 
 
 @pytest.mark.parametrize("lock_version", ["1.2.3", "1.2.3-alpha.2"])
