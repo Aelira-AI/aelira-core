@@ -52,8 +52,23 @@ if test -z "$builder"; then
   # slack the 60 kB/s gate floor asks for. The 150-minute job timeout
   # and every per-step bound (900/600/300 s) stay unchanged.
   prepare_started=$(date +%s)
+  # Stamp-pinned deb cache (see prepare-native.sh): when AELIRA_XRENDER_DEB_CACHE
+  # names a host directory holding the snapshot-pinned .deb/.lists/source
+  # inputs, mount it read-write at /deb-cache and tell the container its
+  # mount point. amd64 ONLY: arm64 fetches from the live ports mirrors
+  # (snapshot.ubuntu.com answers ports with 401), and caching those by stamp
+  # would silently serve stale debs. Unset or empty leaves this docker run
+  # byte-identical, which is the reviewer contract.
+  deb_cache_env=()
+  deb_cache_mount=()
+  if [[ "$arch" = amd64 && -n "${AELIRA_XRENDER_DEB_CACHE:-}" ]]; then
+    mkdir -p "$AELIRA_XRENDER_DEB_CACHE"
+    deb_cache_env=( -e AELIRA_XRENDER_DEB_CACHE=/deb-cache )
+    deb_cache_mount=( -v "$AELIRA_XRENDER_DEB_CACHE:/deb-cache" )
+  fi
   timeout 10m docker run --name "$name" --detach --platform "linux/$arch" --security-opt no-new-privileges \
     --cpus 4 --memory 4g --pids-limit 256 -e AELIRA_XRENDER_HOST_ARCH="$arch" \
+    ${deb_cache_env[@]+"${deb_cache_env[@]}"} ${deb_cache_mount[@]+"${deb_cache_mount[@]}"} \
     -v "$recipe:/recipe:ro" -v "$output/source-input:/source-input" \
     -v "$output/provenance:/provenance" "$base" bash /recipe/prepare-native.sh
   prepare_deadline=$(( prepare_started + 3600 ))
