@@ -139,6 +139,7 @@ export function inspectInventory(
   let osScanned = false;
   let high = 0;
   let critical = 0;
+  const unresolved: string[] = [];
   for (const result of value.Results) {
     if (!isRecord(result) || !nonempty(result.Target) || !nonempty(result.Class)) {
       errors.push('Inventory contains a malformed scanner result');
@@ -191,12 +192,22 @@ export function inspectInventory(
             item.name === finding.PkgName && item.installedVersion === finding.InstalledVersion))
         : undefined;
       if (match) accepted.push(match);
-      else if (finding.Severity === 'HIGH') high++;
-      else critical++;
+      else {
+        if (finding.Severity === 'HIGH') high++;
+        else critical++;
+        unresolved.push(`${finding.Severity} ${finding.VulnerabilityID} ${finding.PkgName} ${finding.InstalledVersion}` +
+          (nonempty(finding.FixedVersion) ? ` (fix: ${finding.FixedVersion})` : ' (no fix available)'));
+      }
     }
   }
   if (!osScanned) errors.push('Inventory lacks the identified OS package scan');
-  if (high || critical) errors.push(`Unresolved image findings: ${high} HIGH, ${critical} CRITICAL`);
+  if (high || critical) {
+    errors.push(`Unresolved image findings: ${high} HIGH, ${critical} CRITICAL`);
+    // Name every unresolved row so the console alone is enough to triage:
+    // a fixable row means the apt stamp must move, an unfixed row means a
+    // disposition or rebuild receipt is due.
+    for (const row of unresolved) errors.push(`Unresolved finding: ${row}`);
+  }
   return report(errors, accepted, patched);
 }
 
