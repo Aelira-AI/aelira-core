@@ -42,6 +42,15 @@ if test -z "$builder"; then
   # until the workflow cancelled it at the job timeout with no verdict.
   # The marker wall below fires well inside the job cap so the failure
   # names the stalled step instead.
+  # Sizing (stopgap, 2026-12-11; retire when the pin-keyed deb cache tracked
+  # via PR #1137 lands and removes the online fetches): a prepare lane needs
+  # roughly 350 MB of mirror egress -- the toolchain delta is ~114 MB, with
+  # build-dep packages and the apt indexes on top -- and the throttled
+  # snapshot.ubuntu.com of 2026-12-10/11 sustained only 60-100 kB/s with
+  # intermittent 5xx. Three consecutive amd64 fat lanes died at the old
+  # 2100 s wall mid toolchain download, so the wall rises to 3600 s, the
+  # slack the 60 kB/s gate floor asks for. The 150-minute job timeout
+  # and every per-step bound (900/600/300 s) stay unchanged.
   prepare_started=$(date +%s)
   # Stamp-pinned deb cache (see prepare-native.sh): when AELIRA_XRENDER_DEB_CACHE
   # names a host directory holding the snapshot-pinned .deb/.lists/source
@@ -62,7 +71,7 @@ if test -z "$builder"; then
     ${deb_cache_env[@]+"${deb_cache_env[@]}"} ${deb_cache_mount[@]+"${deb_cache_mount[@]}"} \
     -v "$recipe:/recipe:ro" -v "$output/source-input:/source-input" \
     -v "$output/provenance:/provenance" "$base" bash /recipe/prepare-native.sh
-  prepare_deadline=$(( prepare_started + 2100 ))
+  prepare_deadline=$(( prepare_started + 3600 ))
   prepare_polls=0
   while [[ ! -f "$marker" ]]; do
     now=$(date +%s)
@@ -75,7 +84,7 @@ if test -z "$builder"; then
       echo "xrender-prepare: container ended as $state (exit $exit_code) without writing the completion marker" >&2
     elif (( now >= prepare_deadline )); then
       if [[ -f "$marker" ]]; then break; fi
-      echo "xrender-prepare: completion marker still absent 35 minutes after container start; container still running" >&2
+      echo "xrender-prepare: completion marker still absent 60 minutes after container start; container still running" >&2
     else
       prepare_polls=$(( prepare_polls + 1 ))
       if (( prepare_polls % 4 == 0 )); then

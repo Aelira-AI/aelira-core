@@ -83,6 +83,14 @@ paths. Debian trixie ships 4.040 with no fixed version and no DSA, so the
 pinned snapshot carries 4.040-1~deb13u1. Reviewed 2026-12-05, review window
 closing 2027-01-12.
 
+Reported by the scanner 2026-12-10: two further HIGH flaws in the JSON::XS
+incremental parsing API — CVE-2026-129113 (buffer-length underflow in
+incr_skip after a top-level number) and CVE-2026-129114 (one-byte heap write
+when appending a one-byte chunk in incr_parse). Both are fixed upstream only
+in 4.05; Debian trixie has no fixed version, so the pinned snapshot still
+carries 4.040-1~deb13u1. They fall under the same reachability analysis as
+the 2026-12-05 batch. Reviewed 2026-12-10, review window closing 2027-01-12.
+
 `libjson-xs-perl` is present in the image only as a TeX Live tool dependency
 of the LaTeX pipeline. The flaws are reachable only from a Perl process that
 hands attacker-controlled JSON to JSON::XS's decoder; no Perl process in the
@@ -97,6 +105,8 @@ pipeline, never JSON input. The vulnerable decode paths cannot be entered.
 | CVE-2026-124540 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
 | CVE-2026-124541 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
 | CVE-2026-129115 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 decode-path resource flaw; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON. Reviewed 2026-12-05. |
+| CVE-2026-129113 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 corrupts the incremental buffer length in `incr_skip` after a top-level number, so a later `incr_text` read can hit perl's uncatchable out-of-memory exit; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON or uses the incremental parsing API. Reviewed 2026-12-10. |
+| CVE-2026-129114 | `libjson-xs-perl` | Not affected — `vulnerable_code_not_in_execute_path` | JSON::XS before 4.05 writes one byte past a heap buffer when appending a one-byte chunk in `incr_parse`; the module ships only as a TeX Live tool dependency and no Perl process in the image decodes untrusted JSON or uses the incremental parsing API. Reviewed 2026-12-10. |
 
 ## PyMuPDF 2.x trio (bundled MuPDF)
 

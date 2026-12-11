@@ -303,8 +303,8 @@ fi
 # degradation window (amd64 online-preparation of run 48482391217) when the
 # mirror answered 200 but throttled sustained throughput. Three bounded
 # 900s attempts with 30s backoff; partial downloads carry across attempts.
-# Budget: the prepare marker wall is 35 minutes (prepare_deadline =
-# container start + 2100 in build.sh), inside the job's 150-minute
+# Budget: the prepare marker wall is 60 minutes (prepare_deadline =
+# container start + 3600 in build.sh; a stopgap raised from 2100 until the PR #1137 deb cache lands), inside the job's 150-minute
 # timeout-minutes. The step ceiling (3*900 + 2*30 = 2760s) can overrun
 # that wall just as the old single attempt plus the update chain above it
 # already could; the wall stays the final bound, fires before the job cap,
@@ -436,12 +436,49 @@ fi
 if (( deb_cache_hit && toolchain_cached )); then
   echo "xrender-prepare: toolchain downloads: skipped (every delta deb present in the deb cache)" | tee -a "$cache_status"
 else
+  # Stopgap reuse (retire when the pin-keyed deb cache tracked via PR #1137
+  # lands and removes these online fetches): before any network call each
+  # spec probes /var/cache/apt/archives for the .deb the install steps above
+  # already left there -- the archive filename is the pool filename,
+  # ${pkg}_${version}_${arch}.deb with the version verbatim (epoch colons
+  # included) and also with the epoch colon replaced by an underscore. On a
+  # hit the .deb is copied with cp -f into /provenance/toolchain-debs and
+  # the spec is recorded as source=cache in /provenance/toolchain-debs-reuse.txt;
+  # a miss downloads exactly as before and records source=download. Nothing
+  # between the install steps and this section empties that archive cache
+  # directory, so the hits are genuine files the installs fetched (and the
+  # container filesystem is ephemeral either way). The sha256 manifest below
+  # and verify-provenance.py run over /provenance/toolchain-debs regardless
+  # of where a .deb came from, so this only removes bytes off the network;
+  # it never changes which bytes are trusted.
   echo 'xrender-prepare: toolchain downloads: starting (2 attempts of 300s per package)'
   while IFS="$(printf '\t')" read -r package version architecture; do
+    # Parsing contract, identical to the expat worker: build the full spec
+    # (name:arch=version) and parse it -- pkg=${spec%%:*} is the name up to
+    # the FIRST colon, and the remainder after the first colon splits at the
+    # FIRST '=' into arch and version, so an epoch version like
+    # 1:0.9.12-1build1 keeps its colon (verbatim candidate
+    # libxrender1_1:0.9.12-1build1_amd64.deb plus the underscored
+    # libxrender1_1_0.9.12-1build1_amd64.deb). Names are spec_-prefixed so
+    # the loop never clobbers $arch, which the completion marker below
+    # prints. Reuse lines record the full original spec string.
+    spec="$package:$architecture=$version"
+    spec_pkg=${spec%%:*}
+    spec_rest=${spec#*:}
+    spec_arch=${spec_rest%%=*}
+    spec_ver=${spec_rest#*=}
+    cache_hit=
+    for cand in "/var/cache/apt/archives/${spec_pkg}_${spec_ver}_${spec_arch}.deb" "/var/cache/apt/archives/${spec_pkg}_${spec_ver//:/_}_${spec_arch}.deb"; do
+      if [ -f "$cand" ]; then cache_hit="$cand"; break; fi
+    done
+    if test -n "$cache_hit" && cp -f "$cache_hit" /provenance/toolchain-debs/; then
+      echo "$spec source=cache" >> /provenance/toolchain-debs-reuse.txt
+      continue
+    fi
     status=0
     for attempt in 1 2; do
       status=0
-      timeout -k 15 300 apt-get "${apt_opts[@]}" download "$package:$architecture=$version" 2>&1 \
+      timeout -k 15 300 apt-get "${apt_opts[@]}" download "$spec" 2>&1 \
         | tee -a /provenance/toolchain-download.log || status=$?
       if (( status == 0 )); then
         break
@@ -456,6 +493,7 @@ else
       tail -n 20 /provenance/toolchain-download.log >&2 || true
       exit "$status"
     fi
+    echo "$spec source=download" >> /provenance/toolchain-debs-reuse.txt
   done < /provenance/toolchain-delta.tsv
   echo 'xrender-prepare: toolchain downloads: done'
 fi
