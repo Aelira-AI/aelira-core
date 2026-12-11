@@ -219,8 +219,8 @@ fi
 # throttling sustained throughput defeats ANY single bound, so the step is
 # now three bounded attempts of 1200s with a 30s backoff. Partials in
 # /var/cache/apt carry across attempts, so a retry resumes the download
-# rather than restarting it. Budget: the prepare marker wall is 45 minutes
-# (prepare_deadline = container start + 2700 in native-acceptance.sh),
+# rather than restarting it. Budget: the prepare marker wall is 75 minutes
+# (prepare_deadline = container start + 4500 in native-acceptance.sh; a stopgap raised from 2700 until the PR #1137 deb cache lands),
 # inside the job's 150-minute timeout-minutes. The step ceiling (3*1200 +
 # 2*30 = 3660s) can overrun that wall exactly as the old single 1800s
 # attempt already did once the update above is counted; the wall stays the
@@ -324,13 +324,28 @@ cd /provenance/toolchain-debs
 # Acquire::Retries=5 with Acquire::http::Timeout=20 still kills a truly dead
 # connection in about 100 seconds. The shared append log may interleave
 # worker output.
+# Stopgap reuse (retire when the pin-keyed deb cache tracked via PR #1137
+# lands and removes these online fetches): before any network call each
+# worker probes /var/cache/apt/archives for the .deb the install steps
+# above already left there -- the archive filename is the pool filename,
+# ${pkg}_${version}_${arch}.deb with the version verbatim (epoch colons
+# included) and also with the epoch colon replaced by an underscore. On a
+# hit the worker copies it with cp -f into /provenance/toolchain-debs and
+# records the spec as source=cache in /provenance/toolchain-debs-reuse.txt;
+# a miss downloads exactly as before and records source=download. Nothing
+# between the install steps and this section empties that archive cache
+# directory, so the hits are genuine files the installs fetched (and the
+# container filesystem is ephemeral either way). The sha256 manifest below
+# and every downstream provenance check run over /provenance/toolchain-debs
+# regardless of where a .deb came from, so this only removes bytes off the
+# network; it never changes which bytes are trusted.
 echo 'expat-prepare: toolchain downloads: starting (2 attempts of 300s per package, 4 parallel)'
 while IFS="$(printf '\t')" read -r package version architecture; do
   printf '%s:%s=%s\n' "$package" "$architecture" "$version"
 done < /provenance/toolchain-delta.tsv > /provenance/toolchain-specs.txt
 fetch_status=0
 xargs -a /provenance/toolchain-specs.txt -d '\n' -P 4 -I SPEC bash -c \
-  'lockdir=$(mktemp -d); for attempt in 1 2; do if timeout -k 15 300 apt-get -o Acquire::Retries=5 -o Acquire::Retries::Delay=10 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::https::CAInfo=/etc/ssl/certs/ca-certificates.crt -o Dir::Cache::archives="$lockdir" download SPEC >> /provenance/toolchain-download.log 2>&1; then exit 0; fi; echo "expat-prepare: toolchain download attempt $attempt FAILED for SPEC" >> /provenance/toolchain-download.log; sleep 15; done; exit 1' \
+  'sp=${SPEC%%:*}; sr=${SPEC#*:}; sa=${sr%%=*}; sv=${sr#*=}; for cand in "/var/cache/apt/archives/${sp}_${sv}_${sa}.deb" "/var/cache/apt/archives/${sp}_${sv//:/_}/${sa}.deb"; do if [ -f "$cand" ]; then cp -f "$cand" /provenance/toolchain-debs/ && echo "$SPEC source=cache" >> /provenance/toolchain-debs-reuse.txt && exit 0; fi; done; lockdir=$(mktemp -d); for attempt in 1 2; do if timeout -k 15 300 apt-get -o Acquire::Retries=5 -o Acquire::Retries::Delay=10 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::https::CAInfo=/etc/ssl/certs/ca-certificates.crt -o Dir::Cache::archives="$lockdir" download SPEC >> /provenance/toolchain-download.log 2>&1; then echo "$SPEC source=download" >> /provenance/toolchain-debs-reuse.txt; exit 0; fi; echo "expat-prepare: toolchain download attempt $attempt FAILED for SPEC" >> /provenance/toolchain-download.log; sleep 15; done; exit 1' \
   || fetch_status=$?
 if (( fetch_status != 0 )); then
   echo "expat-prepare: toolchain downloads FAILED (status $fetch_status)" >&2

@@ -217,8 +217,8 @@ fi
 # degradation window (amd64 online-preparation of run 48482391217) when the
 # mirror answered 200 but throttled sustained throughput. Three bounded
 # 900s attempts with 30s backoff; partial downloads carry across attempts.
-# Budget: the prepare marker wall is 35 minutes (prepare_deadline =
-# container start + 2100 in build.sh), inside the job's 150-minute
+# Budget: the prepare marker wall is 60 minutes (prepare_deadline =
+# container start + 3600 in build.sh; a stopgap raised from 2100 until the PR #1137 deb cache lands), inside the job's 150-minute
 # timeout-minutes. The step ceiling (3*900 + 2*30 = 2760s) can overrun
 # that wall just as the old single attempt plus the update chain above it
 # already could; the wall stays the final bound, fires before the job cap,
@@ -286,8 +286,31 @@ cd /provenance/toolchain-debs
 # /var/cache/apt/archives, and Acquire::Retries=5 with
 # Acquire::http::Timeout=20 still kills a truly dead connection in about
 # 100 seconds.
+# Stopgap reuse (retire when the pin-keyed deb cache tracked via PR #1137
+# lands and removes these online fetches): before any network call each
+# spec probes /var/cache/apt/archives for the .deb the install steps above
+# already left there -- the archive filename is the pool filename,
+# ${pkg}_${version}_${arch}.deb with the version verbatim (epoch colons
+# included) and also with the epoch colon replaced by an underscore. On a
+# hit the .deb is copied with cp -f into /provenance/toolchain-debs and
+# the spec is recorded as source=cache in /provenance/toolchain-debs-reuse.txt;
+# a miss downloads exactly as before and records source=download. Nothing
+# between the install steps and this section empties that archive cache
+# directory, so the hits are genuine files the installs fetched (and the
+# container filesystem is ephemeral either way). The sha256 manifest below
+# and verify-provenance.py run over /provenance/toolchain-debs regardless
+# of where a .deb came from, so this only removes bytes off the network;
+# it never changes which bytes are trusted.
 echo 'xrender-prepare: toolchain downloads: starting (2 attempts of 300s per package)'
 while IFS="$(printf '\t')" read -r package version architecture; do
+  cache_hit=
+  for cand in "/var/cache/apt/archives/${package}_${version}_${architecture}.deb" "/var/cache/apt/archives/${package}_${version//:/_}/${architecture}.deb"; do
+    if [ -f "$cand" ]; then cache_hit="$cand"; break; fi
+  done
+  if test -n "$cache_hit" && cp -f "$cache_hit" /provenance/toolchain-debs/; then
+    echo "$package:$architecture=$version source=cache" >> /provenance/toolchain-debs-reuse.txt
+    continue
+  fi
   status=0
   for attempt in 1 2; do
     status=0
@@ -306,6 +329,7 @@ while IFS="$(printf '\t')" read -r package version architecture; do
     tail -n 20 /provenance/toolchain-download.log >&2 || true
     exit "$status"
   fi
+  echo "$package:$architecture=$version source=download" >> /provenance/toolchain-debs-reuse.txt
 done < /provenance/toolchain-delta.tsv
 echo 'xrender-prepare: toolchain downloads: done'
 find . -maxdepth 1 -type f -name '*.deb' -exec sha256sum {} + | sort \

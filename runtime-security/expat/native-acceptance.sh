@@ -30,12 +30,21 @@ if [[ -z "$builder" ]]; then
   # docker run open after every prepare step had completed, the foreground
   # timeout fired at 30 minutes with exit 124, and the builder image was
   # never committed.
+  # Sizing (stopgap, 2026-12-11; retire when the pin-keyed deb cache tracked
+  # via PR #1137 lands and removes the online fetches): a prepare lane needs
+  # roughly 350 MB of mirror egress -- the toolchain delta is ~114 MB, with
+  # build-dep packages and the apt indexes on top -- and the throttled
+  # snapshot.ubuntu.com of 2026-12-10/11 sustained only 60-100 kB/s with
+  # intermittent 5xx. Three consecutive amd64 fat lanes died at the old
+  # 2700 s wall mid toolchain download, so the wall rises to 4500 s,
+  # the slack the 60 kB/s gate floor asks for. The 150-minute job
+  # timeout and every per-step bound (1200/600/300/900 s) stay unchanged.
   prepare_started=$(date +%s)
   timeout 10m docker run --name "$prepare_name" --detach --platform "linux/$arch" \
     --cpus 4 --memory 8g --pids-limit 512 -e AELIRA_EXPAT_HOST_ARCH="$arch" \
     -v "$recipe_dir:/recipe:ro" -v "$source_dir:/source-input" \
     -v "$output/provenance:/provenance" "$base" /bin/bash /recipe/prepare-native.sh
-  prepare_deadline=$(( prepare_started + 2700 ))
+  prepare_deadline=$(( prepare_started + 4500 ))
   prepare_polls=0
   while [[ ! -f "$marker" ]]; do
     now=$(date +%s)
@@ -48,7 +57,7 @@ if [[ -z "$builder" ]]; then
       echo "expat-prepare: container ended as $state (exit $exit_code) without writing the completion marker" >&2
     elif (( now >= prepare_deadline )); then
       if [[ -f "$marker" ]]; then break; fi
-      echo "expat-prepare: completion marker still absent 45 minutes after container start; container still running" >&2
+      echo "expat-prepare: completion marker still absent 75 minutes after container start; container still running" >&2
     else
       prepare_polls=$(( prepare_polls + 1 ))
       if (( prepare_polls % 4 == 0 )); then
