@@ -303,18 +303,32 @@ cd /provenance/toolchain-debs
 # it never changes which bytes are trusted.
 echo 'xrender-prepare: toolchain downloads: starting (2 attempts of 300s per package)'
 while IFS="$(printf '\t')" read -r package version architecture; do
+  # Parsing contract, identical to the expat worker: build the full spec
+  # (name:arch=version) and parse it -- pkg=${spec%%:*} is the name up to
+  # the FIRST colon, and the remainder after the first colon splits at the
+  # FIRST '=' into arch and version, so an epoch version like
+  # 1:0.9.12-1build1 keeps its colon (verbatim candidate
+  # libxrender1_1:0.9.12-1build1_amd64.deb plus the underscored
+  # libxrender1_1_0.9.12-1build1_amd64.deb). Names are spec_-prefixed so
+  # the loop never clobbers $arch, which the completion marker below
+  # prints. Reuse lines record the full original spec string.
+  spec="$package:$architecture=$version"
+  spec_pkg=${spec%%:*}
+  spec_rest=${spec#*:}
+  spec_arch=${spec_rest%%=*}
+  spec_ver=${spec_rest#*=}
   cache_hit=
-  for cand in "/var/cache/apt/archives/${package}_${version}_${architecture}.deb" "/var/cache/apt/archives/${package}_${version//:/_}/${architecture}.deb"; do
+  for cand in "/var/cache/apt/archives/${spec_pkg}_${spec_ver}_${spec_arch}.deb" "/var/cache/apt/archives/${spec_pkg}_${spec_ver//:/_}_${spec_arch}.deb"; do
     if [ -f "$cand" ]; then cache_hit="$cand"; break; fi
   done
   if test -n "$cache_hit" && cp -f "$cache_hit" /provenance/toolchain-debs/; then
-    echo "$package:$architecture=$version source=cache" >> /provenance/toolchain-debs-reuse.txt
+    echo "$spec source=cache" >> /provenance/toolchain-debs-reuse.txt
     continue
   fi
   status=0
   for attempt in 1 2; do
     status=0
-    timeout -k 15 300 apt-get "${apt_opts[@]}" download "$package:$architecture=$version" 2>&1 \
+    timeout -k 15 300 apt-get "${apt_opts[@]}" download "$spec" 2>&1 \
       | tee -a /provenance/toolchain-download.log || status=$?
     if (( status == 0 )); then
       break
@@ -329,7 +343,7 @@ while IFS="$(printf '\t')" read -r package version architecture; do
     tail -n 20 /provenance/toolchain-download.log >&2 || true
     exit "$status"
   fi
-  echo "$package:$architecture=$version source=download" >> /provenance/toolchain-debs-reuse.txt
+  echo "$spec source=download" >> /provenance/toolchain-debs-reuse.txt
 done < /provenance/toolchain-delta.tsv
 echo 'xrender-prepare: toolchain downloads: done'
 find . -maxdepth 1 -type f -name '*.deb' -exec sha256sum {} + | sort \

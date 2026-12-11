@@ -339,13 +339,28 @@ cd /provenance/toolchain-debs
 # and every downstream provenance check run over /provenance/toolchain-debs
 # regardless of where a .deb came from, so this only removes bytes off the
 # network; it never changes which bytes are trusted.
+# Parsing contract for the worker: the spec (name:arch=version) reaches the
+# worker as its $0 -- the trailing SPEC argument that xargs -I substitutes.
+# It must NOT be written literally into the worker script text: xargs
+# performs TEXTUAL substitution on every argument, so '${SPEC%%:*}' in the
+# script body arrives at bash already broken apart by the spec's own colon
+# (e.g. '${adduser:all=3.153ubuntu1%%:*}'), the package name is lost, every
+# probe then looks up '_version_arch.deb', every lookup misses, and the
+# cache reuse never happens. With the spec in $0 the script text never
+# contains SPEC: pkg=${spec%%:*} takes the name up to the FIRST colon, and
+# the remainder after the first colon splits at the FIRST '=' into arch and
+# version, so an epoch version like 1:1.18.1-3build1 keeps its colon (the
+# verbatim candidate libfoo_1:1.18.1-3build1_amd64.deb and the underscored
+# libfoo_1_1.18.1-3build1_amd64.deb). Reuse lines record the full original
+# spec string read from $0.
 echo 'expat-prepare: toolchain downloads: starting (2 attempts of 300s per package, 4 parallel)'
 while IFS="$(printf '\t')" read -r package version architecture; do
   printf '%s:%s=%s\n' "$package" "$architecture" "$version"
 done < /provenance/toolchain-delta.tsv > /provenance/toolchain-specs.txt
 fetch_status=0
 xargs -a /provenance/toolchain-specs.txt -d '\n' -P 4 -I SPEC bash -c \
-  'sp=${SPEC%%:*}; sr=${SPEC#*:}; sa=${sr%%=*}; sv=${sr#*=}; for cand in "/var/cache/apt/archives/${sp}_${sv}_${sa}.deb" "/var/cache/apt/archives/${sp}_${sv//:/_}/${sa}.deb"; do if [ -f "$cand" ]; then cp -f "$cand" /provenance/toolchain-debs/ && echo "$SPEC source=cache" >> /provenance/toolchain-debs-reuse.txt && exit 0; fi; done; lockdir=$(mktemp -d); for attempt in 1 2; do if timeout -k 15 300 apt-get -o Acquire::Retries=5 -o Acquire::Retries::Delay=10 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::https::CAInfo=/etc/ssl/certs/ca-certificates.crt -o Dir::Cache::archives="$lockdir" download SPEC >> /provenance/toolchain-download.log 2>&1; then echo "$SPEC source=download" >> /provenance/toolchain-debs-reuse.txt; exit 0; fi; echo "expat-prepare: toolchain download attempt $attempt FAILED for SPEC" >> /provenance/toolchain-download.log; sleep 15; done; exit 1' \
+  'spec=$0; pkg=${spec%%:*}; rest=${spec#*:}; darch=${rest%%=*}; dver=${rest#*=}; for cand in "/var/cache/apt/archives/${pkg}_${dver}_${darch}.deb" "/var/cache/apt/archives/${pkg}_${dver//:/_}_${darch}.deb"; do if [ -f "$cand" ]; then cp -f "$cand" /provenance/toolchain-debs/ && echo "$spec source=cache" >> /provenance/toolchain-debs-reuse.txt && exit 0; fi; done; lockdir=$(mktemp -d); for attempt in 1 2; do if timeout -k 15 300 apt-get -o Acquire::Retries=5 -o Acquire::Retries::Delay=10 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::https::CAInfo=/etc/ssl/certs/ca-certificates.crt -o Dir::Cache::archives="$lockdir" download "$spec" >> /provenance/toolchain-download.log 2>&1; then echo "$spec source=download" >> /provenance/toolchain-debs-reuse.txt; exit 0; fi; echo "expat-prepare: toolchain download attempt $attempt FAILED for $spec" >> /provenance/toolchain-download.log; sleep 15; done; exit 1' \
+  SPEC \
   || fetch_status=$?
 if (( fetch_status != 0 )); then
   echo "expat-prepare: toolchain downloads FAILED (status $fetch_status)" >&2
