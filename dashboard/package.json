@@ -19,13 +19,13 @@
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.7",
     "axios": "^1.22.0",
     "date-fns": "^4.4.0",
     "diff": "^9.0.0",
-    "diff2html": "^3.5.0",
+    "diff2html": "^3.8.14",
     "dompurify": "^3.5.1",
-    "lucide-react": "^1.87.0",
+    "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-dropzone": "^20.2.1",
@@ -40,7 +40,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.53.1",
     "@vitejs/plugin-react": "^6.3.1",
     "axe-playwright": "^2.2.2",
@@ -49,7 +49,7 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "typescript": "^5.9.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "overrides": {
     "@humanfs/node": "0.16.8",
