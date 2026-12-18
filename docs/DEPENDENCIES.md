@@ -217,17 +217,14 @@ release schedule.
   packages (1.64.1) still pin their own driver and test browser. Playwright
   1.64.1's bundled driver is Node 24.22.1.
 - **Node.** The `pa11y-node` stage uses the `node:26-bookworm-slim` multi-arch
-  index digest `sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68`,
-  the 2026-11-05 refresh of the same Node 26.13.0 build (updated Debian
-  bookworm base layers with no Node source change, reviewed under issue #997),
-  which carries Node 26.13.0, the first 26.x LTS release, on both
-  architectures. Node 26.12.1 (2026-10-21) is the 26.x security release for
-  CVE-2026-105481, CVE-2026-105482, CVE-2026-105483, CVE-2026-106069,
-  CVE-2026-106073, CVE-2026-106074 and CVE-2026-111497, and 26.13.0 adds no
-  other changes. The smoke gate rejects a Node older than 26.12.1 or another
+  index digest `sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e`,
+  which carries Node 26.15.1 (2026-12-17) on both architectures. Node 26.15.1
+  fixes CVE-2026-143945 (Critical V8 `JSON.parse()` use-after-free) and the
+  2026-12-09 security batch (CVE-2026-143941, CVE-2026-143942, CVE-2026-143943,
+  CVE-2026-143948). The smoke gate rejects a Node older than 26.15.1 or another
   major line, and an older OpenSSL. Node 25 and later link `libatomic.so.1`, so
   the API images install `libatomic1` explicitly. The dashboard image uses
-  `node:26-alpine` only to build static files that nginx serves, so no Node
+  `node:26-alpine` (also pinned to 26.15.1) only to build static files that nginx serves, so no Node
   runtime from it ships; the CLI declares `engines.node >=22`, a floor that
   users meet with their own Node and that CI still tests.
 
