@@ -193,7 +193,7 @@ RUN --mount=type=bind,from=build-inputs,target=/build-inputs \
 # Pa11y needs Node at runtime, but Debian's npm package pulls its full build
 # toolchain into the final image. Resolve the reviewed, locked production tree
 # separately and copy only Node and those dependencies into the API image.
-FROM node:26-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68 AS pa11y-node
+FROM node:26-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS pa11y-node
 
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 WORKDIR /opt/pa11y-runtime
