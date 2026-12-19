@@ -138,7 +138,7 @@ starlette==1.10.0
 sympy==1.14.0
 tabulate==0.10.0
 tinycss2==1.5.1
-tokenizers==0.23.3
+tokenizers==1.0.0
 tqdm==4.70.1
 truststore==0.10.5
 typer==0.29.3
