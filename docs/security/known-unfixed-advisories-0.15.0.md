@@ -8,13 +8,14 @@ review is current (`.trivy-unfixed-dispositions.json`, reviewed 2026-12-04,
 reviews 2026-12-04 and 2026-12-08, review window closing 2027-02-02). All of them remain visible in the
 published scan reports.
 
-## ImageMagick (7.1.1.43+dfsg1-1+deb13u14)
+## ImageMagick (7.1.1.43+dfsg1-1+deb13u15)
 
-Upstream fixed all eight advisories in 7.1.2-36. Debian trixie ships 7.1.1.43,
-its tracker lists the source package as affected with no fixed version, and
-no DSA exists. Issue [1078](https://github.com/Aelira-AI/aelira-core/issues/1078)
-tracks the upgrade and closes when a Debian trixie build carrying 7.1.2-36
-or later is available to the pinned snapshot.
+Upstream fixed the earlier eight advisories in 7.1.2-36 and the two December
+2026 advisories (CVE-2026-151153 and CVE-2026-151767) in 7.1.2-38. Debian
+trixie ships 7.1.1.43+dfsg1-1+deb13u15, its tracker lists the source package
+as affected with no fixed version, and no DSA exists. Issue [1078](https://github.com/Aelira-AI/aelira-core/issues/1078)
+tracks the upgrade and closes when a Debian trixie build carrying the upstream
+fixes is available to the pinned snapshot.
 
 ImageMagick runs only inside LaTeXML's `latexmlpost`, on graphics embedded in
 authored LaTeX. The shipped `/etc/ImageMagick-7/policy.xml` denies every
@@ -33,6 +34,20 @@ routes that handle images use Pillow, not ImageMagick.
 | CVE-2026-140360 | the same seven packages | Affected — resource-limit containment | Policy bypass in sub image search: a missing check lets the operation exceed the configured time limit, causing resource-consumption denial of service. Any overrun is bounded by `MAGICK_TIME_LIMIT=50`, the 60-second `latexmlpost` timeout, the policy resource limits above (memory 256MiB, map 512MiB, disk 1GiB, time 50s, 2 threads, list length 32), and the worker container memory limit. Denial of service only, no integrity or confidentiality impact; accepted pending the 7.1.2-36 upgrade, on the containment pattern recorded for CVE-2026-140374. |
 | CVE-2026-140363 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Heap buffer overflow in the EXR decoder, triggered by an EXR image with large dimensions. The EXR coder is denied by the shipped policy and EXR container bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered. |
 | CVE-2026-140364 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Heap buffer over-write in the ICON decoder via crafted ICON images. The ICON coder is denied by the shipped policy and ICON container bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered. |
+| CVE-2026-151153 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Infinite loop in `ReadFITSImage()` (`coders/fits.c`) via crafted compressed FITS images. The FITS coder is denied by the shipped policy (`rights="none" pattern="*"`) and FITS bytes are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered. Reviewed 2026-12-19. |
+| CVE-2026-151767 | the same seven packages | Not affected — `vulnerable_code_not_in_execute_path` | Uncontrolled resource consumption in the MVG decoder (`DrawPatternPath()`) via crafted MVG pattern tiles. The MVG coder is denied by the shipped policy (`rights="none" pattern="*"`) and MVG inputs are rejected by the document validator's magic-byte allowlist before ImageMagick runs, so the decoder cannot be entered. Reviewed 2026-12-19. |
+
+## dpkg (`dpkg` 1.22.22)
+
+| CVE | Package | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-91094 | `dpkg` | Not affected — `vulnerable_code_not_present` | Directory traversal in `dpkg-source` when unpacking 3.0 (quilt) Debian source packages with crafted `.pc` symlinks. Only base `dpkg` is installed in the runtime image; `dpkg-dev` and `dpkg-source` are not present, and the application never unpacks Debian source packages. Reviewed 2026-12-19. |
+
+## MIT Kerberos 5 (`libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` 1.21.3-5+deb13u2)
+
+| CVE | Packages | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-137717 | `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` | Not affected — `vulnerable_code_not_present` | Stack exhaustion in the MIT krb5 KDC when handling an `AS-REQ` with many padata elements (fixed upstream in 1.22.4; no Debian trixie fix yet). Only the krb5 client libraries are installed as transitive `curl`/GnuTLS dependencies; no KDC server binary or service is installed in the image. Reviewed 2026-12-19. |
 
 ## cups (`libcups2t64` 2.4.10-3+deb13u2)
 
