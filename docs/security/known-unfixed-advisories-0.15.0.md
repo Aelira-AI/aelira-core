@@ -49,6 +49,15 @@ routes that handle images use Pillow, not ImageMagick.
 | --- | --- | --- | --- |
 | CVE-2026-137717 | `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` | Not affected — `vulnerable_code_not_present` | Stack exhaustion in the MIT krb5 KDC when handling an `AS-REQ` with many padata elements (fixed upstream in 1.22.4; no Debian trixie fix yet). Only the krb5 client libraries are installed as transitive `curl`/GnuTLS dependencies; no KDC server binary or service is installed in the image. Reviewed 2026-12-19. |
 
+## SQLite (`libsqlite3-0` 3.46.1-7+deb13u2)
+
+Tracked at [#1153](https://github.com/Aelira-AI/aelira-core/issues/1153). Debian trixie ships `3.46.1-7+deb13u2` with no fixed version available yet. Aelira Core uses PostgreSQL for persistence, never opens untrusted SQLite database files, and never uses the SQLite FTS5 extension (`libsqlite3-0` is installed only as a transitive OS and Python stdlib dependency).
+
+| CVE | Package | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-154739 | `libsqlite3-0` | Not affected — `vulnerable_code_not_in_execute_path` | Heap buffer overflow in FTS5 `fts5ExprNearIsMatch()` via crafted `NEAR` queries on FTS5 tables (`pgsz=65536`). Aelira Core runs on PostgreSQL, never opens untrusted SQLite files, and does not use FTS5. Reviewed 2026-12-21. |
+| CVE-2026-154740 | `libsqlite3-0` | Not affected — `vulnerable_code_not_in_execute_path` | Heap buffer overflow in FTS5 `fts5MergePrefixLists()` via malformed FTS5 indexes and prefix `MATCH` queries. Aelira Core runs on PostgreSQL, never opens untrusted SQLite files, and does not use FTS5. Reviewed 2026-12-21. |
+
 ## cups (`libcups2t64` 2.4.10-3+deb13u2)
 
 | CVE | Package | Review | Rationale |
