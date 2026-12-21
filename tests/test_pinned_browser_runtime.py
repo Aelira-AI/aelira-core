@@ -24,17 +24,17 @@ MANIFEST = json.loads((ROOT / "scripts" / "chrome-for-testing.json").read_text()
 # Chrome stable 156.0.8078.47 (2026-10-20) is the first build with the fixes
 # for the CVEs published that day. Playwright's 1.64.x bundles 156.0.8078.4.
 PATCHED_CHROME = (156, 0, 8078, 47)
-# Node 26.13.0 (2026-10-28) is the first 26.x LTS release and includes the
-# 26.12.1 security fixes; the index digest below is the 2026-11-05 refresh of
-# that same 26.13.0 build (updated Debian bookworm base layers, reviewed under
-# issue #997) and carries NODE_VERSION=26.13.0 for linux/amd64 and linux/arm64.
-NODE_DIGEST = "sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68"
+# Node 26.15.1 (2026-12-17) fixes CVE-2026-143945 (Critical V8 JSON.parse()
+# use-after-free) and the 2026-12-09 security batch on both linux/amd64 and
+# linux/arm64.
+NODE_DIGEST = "sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e"
 SUPERSEDED_NODE_DIGESTS = (
     # node:24-bookworm-slim at 24.22.1, then at an earlier 24.x.
     "sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205",
     "sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6",
-    # node:26-bookworm-slim at 26.13.0 before the 2026-11 base-layer refresh.
+    # node:26-bookworm-slim at 26.13.0 before and after the 2026-11 base refresh.
     "sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9",
+    "sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68",
 )
 
 
@@ -390,7 +390,7 @@ def test_smoke_gate_requires_patched_node_and_the_pinned_browser() -> None:
     smoke = (ROOT / "scripts" / "smoke_pa11y_runtime.py").read_text()
 
     assert "SUPPORTED_NODE_MAJORS = {26}" in smoke
-    assert "MINIMUM_NODE = (26, 12, 1)" in smoke
+    assert "MINIMUM_NODE = (26, 15, 1)" in smoke
     assert "MINIMUM_NODE_OPENSSL = (3, 5, 9)" in smoke
     assert "chrome-for-testing.json" in smoke
     assert "launched_version != _pinned_chrome_version()" in smoke
