@@ -2304,6 +2304,38 @@
       "reviewed": "2026-12-19",
       "expires": "2027-02-02",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-154739",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libsqlite3-0",
+          "installedVersion": "3.46.1-7+deb13u2"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Heap buffer overflow in SQLite FTS5 fts5ExprNearIsMatch() via crafted NEAR queries on FTS5 tables with pgsz=65536. Aelira Core uses PostgreSQL in production, does not open untrusted SQLite database files, and does not use the SQLite FTS5 extension; libsqlite3-0 is present only as a transitive OS/Python library dependency.",
+      "reviewed": "2026-12-21",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-154740",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libsqlite3-0",
+          "installedVersion": "3.46.1-7+deb13u2"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Heap buffer overflow in SQLite FTS5 fts5MergePrefixLists() via malformed FTS5 prefix MATCH queries or untrusted SQLite database files. Aelira Core uses PostgreSQL in production, does not open untrusted SQLite database files, and does not use the SQLite FTS5 extension; libsqlite3-0 is present only as a transitive OS/Python library dependency.",
+      "reviewed": "2026-12-21",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     }
   ]
 }
