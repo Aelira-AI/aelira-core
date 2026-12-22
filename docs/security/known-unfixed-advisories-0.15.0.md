@@ -58,6 +58,14 @@ Tracked at [#1153](https://github.com/Aelira-AI/aelira-core/issues/1153). Debian
 | CVE-2026-154739 | `libsqlite3-0` | Not affected — `vulnerable_code_not_in_execute_path` | Heap buffer overflow in FTS5 `fts5ExprNearIsMatch()` via crafted `NEAR` queries on FTS5 tables (`pgsz=65536`). Aelira Core runs on PostgreSQL, never opens untrusted SQLite files, and does not use FTS5. Reviewed 2026-12-21. |
 | CVE-2026-154740 | `libsqlite3-0` | Not affected — `vulnerable_code_not_in_execute_path` | Heap buffer overflow in FTS5 `fts5MergePrefixLists()` via malformed FTS5 indexes and prefix `MATCH` queries. Aelira Core runs on PostgreSQL, never opens untrusted SQLite files, and does not use FTS5. Reviewed 2026-12-21. |
 
+## Pillow (`pillow` 13.0.0)
+
+Tracked at [#1157](https://github.com/Aelira-AI/aelira-core/issues/1157). PyPI's latest Pillow release is `13.0.0` with no patched release available yet. Ignored in `pip-audit` (`--ignore-vuln CVE-2026-137940`) pending upstream fix, review window closing `2027-02-02`.
+
+| CVE | Package | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-137940 | `pillow` | Not affected — `vulnerable_code_not_in_execute_path` | Integer overflow (`INT32_MIN / -1`) in `PIL.ImageMath` (`DIV_I`/`MOD_I` in `src/_imagingmath.c`) on crafted mode-`I` TIFFs (Medium, CVSS 4.7, DoS only). Verified via `git grep ImageMath src/`: Aelira Core never imports or invokes `PIL.ImageMath`. Reviewed 2026-12-22. |
+
 ## cups (`libcups2t64` 2.4.10-3+deb13u2)
 
 | CVE | Package | Review | Rationale |
