@@ -48,6 +48,15 @@ routes that handle images use Pillow, not ImageMagick.
 | CVE | Packages | Review | Rationale |
 | --- | --- | --- | --- |
 | CVE-2026-137717 | `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` | Not affected — `vulnerable_code_not_present` | Stack exhaustion in the MIT krb5 KDC when handling an `AS-REQ` with many padata elements (fixed upstream in 1.22.4; no Debian trixie fix yet). Only the krb5 client libraries are installed as transitive `curl`/GnuTLS dependencies; no KDC server binary or service is installed in the image. Reviewed 2026-12-19. |
+| CVE-2026-144713 | `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` | Not affected — `vulnerable_code_not_in_execute_path` | Cross-realm Kerberos `auth_to_local` principal mapping bypass (fixed upstream in 1.22.4; no Debian trixie fix yet; tracked at [#1159](https://github.com/Aelira-AI/aelira-core/issues/1159)). Aelira Core uses zero Kerberos authentication, realms, or `auth_to_local` rules. Reviewed 2026-12-22. |
+
+## GNU C Library (`libc-bin`, `libc6` 2.41-12+deb13u6)
+
+Tracked at [#1159](https://github.com/Aelira-AI/aelira-core/issues/1159). Debian trixie ships `2.41-12+deb13u6` with no fixed version available yet.
+
+| CVE | Packages | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-146838 | `libc-bin`, `libc6` | Not affected — `vulnerable_code_not_in_execute_path` | Heap buffer overflow in `wcrtomb()`/`wcsrtombs()` due to `MB_CUR_MAX=1` under the `CP1255` (`yi_US`) locale (`GLIBC-SA-2026-0036`). The API container runs under `C.UTF-8`/`C` with no `yi_US` locale installed or selected, so the vulnerable locale path cannot be entered. Reviewed 2026-12-22. |
 
 ## SQLite (`libsqlite3-0` 3.46.1-7+deb13u2)
 
