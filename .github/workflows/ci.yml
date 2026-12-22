@@ -1135,8 +1135,10 @@ jobs:
       - name: Audit Python runtime dependencies
         run: |
           python -m pip install 'pip-audit==2.10.0'
-          pip-audit --requirement requirements.txt --strict
-          pip-audit --requirement requirements-dev.txt --strict
+          # CVE-2026-137940 (pillow 13.0.0 ImageMath DIV_I/MOD_I, unfixed on PyPI; Aelira never imports PIL.ImageMath):
+          # tracked at #1157 and documented in docs/security/known-unfixed-advisories-0.15.0.md (review by 2027-02-02).
+          pip-audit --requirement requirements.txt --strict --ignore-vuln CVE-2026-137940
+          pip-audit --requirement requirements-dev.txt --strict --ignore-vuln CVE-2026-137940
       - name: Audit shipped npm surfaces
         run: |
           npm --prefix cli audit --audit-level=high
