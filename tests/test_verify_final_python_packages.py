@@ -237,7 +237,7 @@ def test_quickstart_refuses_unreviewed_pip_vendor_tree(
                 "urllib3": "2.7.0",
                 "piper-tts": PIPER_VERSION,
             },
-            "venv: urllib3 is 2.7.0; expected 2.8.0",
+            f"venv: urllib3 is 2.7.0; expected {URLLIB3_VERSION}",
         ),
         (
             "venv",
@@ -338,7 +338,7 @@ def test_quickstart_keeps_top_level_urllib3_guards(tmp_path: Path) -> None:
         package_not_found=MissingPackage,
         purelib=tmp_path,
     )
-    assert "quickstart: urllib3 is 2.7.0; expected 2.8.0" in errors
+    assert f"quickstart: urllib3 is 2.7.0; expected {URLLIB3_VERSION}" in errors
     assert any("forbidden stale metadata present" in error for error in errors)
     assert not any("pip vendor manifest" in error for error in errors)
 
@@ -346,13 +346,13 @@ def test_quickstart_keeps_top_level_urllib3_guards(tmp_path: Path) -> None:
 def test_final_package_verifier_follows_canonical_urllib3_pin(tmp_path: Path) -> None:
     requirements = tmp_path / "requirements.txt"
     requirements.write_text(
-        f"msgpack=={MSGPACK_VERSION}\npiper-tts=={PIPER_VERSION}\nurllib3==2.8.1\n"
+        f"msgpack=={MSGPACK_VERSION}\npiper-tts=={PIPER_VERSION}\nurllib3==2.9.9\n"
     )
     installed = {
         "msgpack": MSGPACK_VERSION,
         "setuptools": "84.2.1",
         "piper-tts": PIPER_VERSION,
-        "urllib3": "2.8.1",
+        "urllib3": "2.9.9",
     }
     assert (
         validate(
@@ -366,7 +366,7 @@ def test_final_package_verifier_follows_canonical_urllib3_pin(tmp_path: Path) ->
     )
     installed["urllib3"] = URLLIB3_VERSION
     assert any(
-        "urllib3 is 2.8.0; expected 2.8.1" in error
+        f"urllib3 is {URLLIB3_VERSION}; expected 2.9.9" in error
         for error in validate(
             "venv",
             version=_versions(installed),
