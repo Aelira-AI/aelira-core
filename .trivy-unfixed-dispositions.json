@@ -2384,6 +2384,49 @@
       "reviewed": "2026-12-22",
       "expires": "2027-02-02",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-144715",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libgssapi-krb5-2",
+          "installedVersion": "1.21.3-5+deb13u2"
+        },
+        {
+          "name": "libk5crypto3",
+          "installedVersion": "1.21.3-5+deb13u2"
+        },
+        {
+          "name": "libkrb5-3",
+          "installedVersion": "1.21.3-5+deb13u2"
+        },
+        {
+          "name": "libkrb5support0",
+          "installedVersion": "1.21.3-5+deb13u2"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "reason": "Integer overflow in MIT krb5 kadmind set-key administrative handling before 1.22.4 (no Debian trixie fix yet). Only the krb5 client libraries are installed as transitive curl/GnuTLS dependencies; no kadmind or krb5-admin-server binary is installed in the image.",
+      "reviewed": "2026-12-23",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-149235",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libnss3",
+          "installedVersion": "2:3.110-1+deb13u5"
+        }
+      ],
+      "status": "affected",
+      "reason": "Race-condition use-after-free (denial of service) in Mozilla NSS libraries with no Debian trixie fix yet. In the API image, libnss3 is installed only as a Playwright Chromium Linux certificate-store dependency (Chromium uses BoringSSL for TLS) and Poppler PDF signature dependency; no NSS network daemon is exposed and any worker crash is contained by job isolation and container restarts. Accepted pending Debian trixie patched libnss3 (issue #1169).",
+      "reviewed": "2026-12-23",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     }
   ]
 }
