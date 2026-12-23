@@ -97,7 +97,6 @@ export type {
   ComplianceScoreProps,
   EnhancedComplianceScoreProps,
   CVDSimulationPreviewProps,
-  DownloadFixesProps,
   EngineComparisonStatsProps,
   IssuesByTypeChartProps,
   WCAGCriteriaChartProps,

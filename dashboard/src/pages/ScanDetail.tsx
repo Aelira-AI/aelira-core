@@ -8,6 +8,7 @@ import { IssueList } from '../components/results/IssueList';
 import { IssuesByTypeChart } from '../components/charts/IssuesByTypeChart';
 import { WCAGCriteriaChart } from '../components/charts/WCAGCriteriaChart';
 import { RemediationStatusLink } from '../components/results/RemediationStatusLink';
+import { MediaTranscriptionPanel } from '../components/results/MediaTranscriptionPanel';
 import { scansApi } from '../api/scans';
 import { Breadcrumbs } from '../components/layout/Breadcrumbs';
 import { useToast } from '../context/toast-context';
@@ -30,6 +31,7 @@ interface Scan {
   status: string;
   compliance_score: number | null;
   issues: Issue[];
+  structure?: Record<string, unknown> | null;
 }
 
 interface IssuesBySeverity {
@@ -76,7 +78,8 @@ export function ScanDetail(): React.ReactElement {
           // Backend returns issues as flat array (with counts in summary)
           issues: Array.isArray(data.result?.issues)
             ? data.result.issues
-            : []
+            : [],
+          structure: data.result?.structure ?? null,
         };
 
 
@@ -312,6 +315,11 @@ export function ScanDetail(): React.ReactElement {
                 : 'This scan has no verified overall score. Available findings are shown below.'}
             </p>
           </div>
+        )}
+
+        {/* Generated Media Transcript and Captions */}
+        {!isProcessing && (
+          <MediaTranscriptionPanel filename={scan.filename} structure={scan.structure} />
         )}
 
         {/* Issue Summary */}

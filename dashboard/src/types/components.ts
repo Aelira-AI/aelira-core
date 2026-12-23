@@ -109,12 +109,6 @@ export interface CVDSimulationPreviewProps extends BaseProps {
   simulationType?: 'protanopia' | 'deuteranopia' | 'tritanopia' | 'achromatopsia';
 }
 
-export interface DownloadFixesProps extends BaseProps {
-  scanId: string;
-  hasAutoFixes?: boolean;
-  disabled?: boolean;
-}
-
 export interface EngineComparisonStatsProps extends BaseProps {
   engines: Array<{
     name: string;
