@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # Weekly full run keeps unshipped native package proofs fresh even when untouched.
+    - cron: "0 4 * * 0"
   workflow_dispatch:
     inputs:
       retain_native_images:
@@ -23,10 +26,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect CI scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+      run_cjson: ${{ steps.scope.outputs.run_cjson }}
+      run_xrender: ${{ steps.scope.outputs.run_xrender }}
+      run_xdg: ${{ steps.scope.outputs.run_xdg }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+      - name: Classify pull-request change scope
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 scripts/ci_change_scope.py \
+            --event-name "${{ github.event_name }}" \
+            --base-sha "$BASE_SHA" \
+            --head-sha "$HEAD_SHA" \
+            --github-output "$GITHUB_OUTPUT"
+
   ci-complete:
     name: CI complete
     if: always()
     needs:
+      - changes
       - expat-native-acceptance
       - cjson-native-package
       - xrender-native-package
@@ -55,21 +86,43 @@ jobs:
       - name: Require every CI job to pass
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          RUN_CJSON: ${{ needs.changes.outputs.run_cjson }}
+          RUN_XRENDER: ${{ needs.changes.outputs.run_xrender }}
+          RUN_XDG: ${{ needs.changes.outputs.run_xdg }}
           # Canvas credentials are unavailable to fork and Dependabot pull requests.
           # The Canvas journey is then skipped, never passed, and says so below.
           LMS_JOURNEY_RUNS: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')) && 'true' || 'false' }}
         run: |
-          printf '%s\n' "$JOB_RESULTS" | jq -e --arg lms "$LMS_JOURNEY_RUNS" '
-            length == 22 and all(to_entries[];
+          printf '%s\n' "$JOB_RESULTS" | jq -e \
+            --arg lms "$LMS_JOURNEY_RUNS" \
+            --arg docs_only "$DOCS_ONLY" \
+            --arg run_cjson "$RUN_CJSON" \
+            --arg run_xrender "$RUN_XRENDER" \
+            --arg run_xdg "$RUN_XDG" '
+            ["expat-native-acceptance", "tiff-native-package", "python-native-components",
+             "lxml-native-component", "latexml-native-component", "document-stack",
+             "e2e-release", "user-journeys", "user-journeys-lms", "quickstart",
+             "dashboard-image", "docker"] as $docs_skippable |
+            length == 23 and all(to_entries[];
               .value.result == "success"
-              or (.key == "user-journeys-lms" and .value.result == "skipped" and $lms == "false"))
+              or (.key == "cjson-native-package" and .value.result == "skipped" and $run_cjson == "false")
+              or (.key == "xrender-native-package" and .value.result == "skipped" and $run_xrender == "false")
+              or (.key == "xdg-native-package" and .value.result == "skipped" and $run_xdg == "false")
+              or (.key == "user-journeys-lms" and .value.result == "skipped" and $lms == "false")
+              or ((.key as $k | $docs_skippable | index($k) != null) and .value.result == "skipped" and $docs_only == "true"))
           '
           if [ "$LMS_JOURNEY_RUNS" = false ]; then
             echo "::notice title=Canvas LMS journey::NOT RUN: Canvas credentials unavailable on fork and Dependabot pull requests. The other journeys ran."
           fi
+          if [ "$DOCS_ONLY" = true ]; then
+            echo "::notice title=Docs-only PR::Skipped heavy image, native component, and browser journey jobs; lint, unit tests, dashboard, CLI, and security checks ran."
+          fi
 
   expat-native-acceptance:
     name: Native Expat acceptance (${{ matrix.arch }})
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     permissions:
       contents: read
       artifact-metadata: write
@@ -152,6 +205,8 @@ jobs:
 
   cjson-native-package:
     name: cJSON native package (${{ matrix.arch }})
+    needs: [changes]
+    if: needs.changes.outputs.run_cjson == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
@@ -215,6 +270,8 @@ jobs:
 
   xrender-native-package:
     name: Xrender native package (${{ matrix.arch }})
+    needs: [changes]
+    if: needs.changes.outputs.run_xrender == 'true'
     runs-on: ${{ matrix.runner }}
     # 30 minutes was too tight for the prepare marker wall (35 minutes,
     # matching the expat job of #1036) plus a healthy build; a degraded
@@ -302,6 +359,8 @@ jobs:
 
   xdg-native-package:
     name: xdg native package (${{ matrix.arch }})
+    needs: [changes]
+    if: needs.changes.outputs.run_xdg == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     permissions:
@@ -379,6 +438,8 @@ jobs:
 
   tiff-native-package:
     name: TIFF native package (${{ matrix.arch }})
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     permissions:
@@ -443,7 +504,8 @@ jobs:
     # a durable input. Acceptance rests on the per-package SHA-256 values in
     # runtime-security/python-native-ci/run.py, which the reproducible TIFF
     # build must match byte for byte.
-    needs: tiff-native-package
+    needs: [changes, tiff-native-package]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     permissions:
@@ -558,6 +620,8 @@ jobs:
 
   lxml-native-component:
     name: Native lxml component consumers (${{ matrix.arch }})
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     permissions:
@@ -653,6 +717,8 @@ jobs:
 
   latexml-native-component:
     name: Native LaTeXML source component (${{ matrix.arch }})
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     permissions:
@@ -1388,6 +1454,8 @@ jobs:
 
   document-stack:
     name: Real document queue and artifact acceptance
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     services:
@@ -1521,6 +1589,8 @@ jobs:
 
   e2e-release:
     name: Deterministic Chromium release smoke
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     defaults:
@@ -1567,6 +1637,8 @@ jobs:
 
   user-journeys:
     name: Browser user journeys (documents, web, media)
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -1595,8 +1667,9 @@ jobs:
 
   user-journeys-lms:
     name: Canvas LMS user journey
-    # Skipped, not passed, when the credentials cannot be exposed to the run.
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    needs: [changes]
+    # Skipped, not passed, when the credentials cannot be exposed to the run or on docs-only PRs.
+    if: needs.changes.outputs.docs_only != 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Every run writes to the same synthetic Canvas course; hold the lock for
@@ -1710,6 +1783,8 @@ jobs:
 
   quickstart:
     name: Quickstart (${{ matrix.platform }})
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -1806,6 +1881,8 @@ jobs:
 
   dashboard-image:
     name: Dashboard image (${{ matrix.platform }})
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
@@ -1868,6 +1945,8 @@ jobs:
 
   docker:
     name: Docker (${{ matrix.platform }})
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     permissions:
