@@ -139,6 +139,28 @@ test('media: a synthetic teaching clip is transcribed for real, captions are wel
     detail: 'A compliance PDF is unavailable for an unassessed scan; partial findings remain in scan details.',
   });
 
+  // Scan detail displays the generated transcript and captions and offers companion downloads.
+  await expect(page.getByRole('heading', { name: 'Generated transcript and captions' })).toBeVisible();
+  await expect(page.getByRole('tabpanel')).toContainText(/biology lab/i);
+  await assertNoBlockingViolations(page, 'media-scan-detail-transcript', testInfo);
+
+  const transcriptPending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download Transcript (.txt)' }).click();
+  const transcriptDownload = await transcriptPending;
+  expect(transcriptDownload.suggestedFilename()).toBe('teaching-clip-transcript.txt');
+  const downloadedTranscript = (await readFile(await transcriptDownload.path())).toString('utf8');
+  expect(words(downloadedTranscript)).toEqual(words(spoken));
+
+  const srtPending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download SRT (.srt)' }).click();
+  const srtDownload = await srtPending;
+  expect(srtDownload.suggestedFilename()).toBe('teaching-clip-captions.srt');
+  const downloadedSrt = (await readFile(await srtDownload.path())).toString('utf8');
+  expect(downloadedSrt).toMatch(/^1\n00:00:00,000 --> /);
+
+  await page.getByRole('tab', { name: 'WebVTT (.vtt)' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('WEBVTT');
+
   // Remediation delivers the generated captions as a separate file flagged for review.
   // Their structure is checked against the transcription; their accuracy is not.
   await page.getByRole('link', { name: 'Open Remediation Review' }).click();
