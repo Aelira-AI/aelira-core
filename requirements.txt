@@ -106,9 +106,9 @@ pyee==16.1.0
 Pygments==2.21.0
 PyJWT==2.15.1
 PyLTI1p3==2.0.0
-PyMuPDF==2.0
-pymupdf-layout==2.0
-pymupdf4llm==2.0
+PyMuPDF==2.3
+pymupdf-layout==2.3
+pymupdf4llm==2.3
 pyOpenSSL==26.5.1
 pyparsing==3.3.4
 pypdf==7.4.1
