@@ -391,6 +391,27 @@ def test_shared_transformed_form_resource_and_other_occurrence_are_unchanged(tmp
         assert sum(str(item.operator) == "Do" for item in instructions) == 2
 
 
+def _find_form_with_vector_ops(xobjects):
+    """Locate the shared Form XObject carrying vector path operators regardless of MuPDF's generated key name."""
+    if Name("/fullpage") in xobjects:
+        return xobjects[Name("/fullpage")]
+    for candidate in xobjects.values():
+        nested_resources = candidate.get(Name.Resources)
+        if nested_resources and Name.XObject in nested_resources:
+            found = _find_form_with_vector_ops(nested_resources[Name.XObject])
+            if found is not None:
+                return found
+    for candidate in xobjects.values():
+        if candidate.get(Name.Subtype) == Name.Form:
+            instructions = list(pikepdf.parse_content_stream(candidate))
+            if any(
+                str(instruction.operator) in {"m", "l", "c", "re"}
+                for instruction in instructions
+            ):
+                return candidate
+    return None
+
+
 def test_shared_form_resource_tampering_rejects_saved_proof(tmp_path):
     source = tmp_path / "shared.pdf"
     associated = tmp_path / "shared-associated.pdf"
@@ -407,8 +428,10 @@ def test_shared_form_resource_tampering_rejects_saved_proof(tmp_path):
     shutil.copyfile(associated, tampered)
 
     with pikepdf.open(tampered, allow_overwriting_input=True) as pdf:
-        resource = pdf.pages[0].obj[Name.Resources][Name.XObject][Name("/fzFrm0")]
-        resource = resource[Name.Resources][Name.XObject][Name("/fullpage")]
+        resource = _find_form_with_vector_ops(
+            pdf.pages[0].obj[Name.Resources][Name.XObject]
+        )
+        assert resource is not None, "Expected a shared Form XObject with vector ops"
         instructions = list(pikepdf.parse_content_stream(resource))
         target_index = next(
             index
