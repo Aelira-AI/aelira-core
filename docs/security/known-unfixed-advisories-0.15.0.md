@@ -181,7 +181,7 @@ mitigation is claimed for this component.
 
 | CVE | Packages | Review | Rationale |
 | --- | --- | --- | --- |
-| CVE-2026-112036 | `PyMuPDF`, `pymupdf-layout`, `pymupdf4llm` (wheel-bundled MuPDF) | Affected — pending adoption of a wheel carrying MuPDF 1.28.7 or later | Double-free in MuPDF before 1.28.7 (upstream bug 709768, fix released 2026-11-28). The MuPDF bundled in the pinned `PyMuPDF==2.0` wheels is older than 1.28.7, verified by wheel forensics 2026-12-07; the only candidate successor release, PyMuPDF 2.2, has an unverified bundled MuPDF version, so no fixed-version adoption is claimed. Tracked at issue [755](https://github.com/Aelira-AI/aelira-core/issues/755); disclosure tracked at issue [1114](https://github.com/Aelira-AI/aelira-core/issues/1114). |
+| CVE-2026-112036 | `PyMuPDF`, `pymupdf-layout`, `pymupdf4llm` (wheel-bundled MuPDF) | Resolved post-0.15.0 (`PyMuPDF==2.3` bundles MuPDF `1.28.7`) | Double-free in MuPDF before 1.28.7 (upstream bug 709768, fix released 2026-11-28). Shipped 0.15.0 pinned `PyMuPDF==2.0` (MuPDF `< 1.28.7`). Wheel forensics on 2026-12-24 verified that `pymupdf-2.3-cp311-abi3-manylinux_2_28_aarch64.whl` and `pymupdf-2.3-cp311-abi3-manylinux_2_28_x86_64.whl` both bundle `libmupdf.so.28.7` (`MuPDF 1.28.7`), adopted in [#1171](https://github.com/Aelira-AI/aelira-core/issues/1171) (refs [#755](https://github.com/Aelira-AI/aelira-core/issues/755)). |
 
 ## FreeType (presence unverified)
 

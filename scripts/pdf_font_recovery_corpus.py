@@ -38,7 +38,7 @@ MANIFEST = ROOT / "tests/fixtures/pdf_font_recovery/manifest.json"
 PINNED = {
     "pdfminer.six": "20260107",
     "pikepdf": "10.18.5",
-    "PyMuPDF": "2.0",
+    "PyMuPDF": "2.3",
     "fonttools": "4.69.1",
 }
 
