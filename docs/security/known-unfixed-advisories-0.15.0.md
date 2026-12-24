@@ -49,6 +49,15 @@ routes that handle images use Pillow, not ImageMagick.
 | --- | --- | --- | --- |
 | CVE-2026-137717 | `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` | Not affected — `vulnerable_code_not_present` | Stack exhaustion in the MIT krb5 KDC when handling an `AS-REQ` with many padata elements (fixed upstream in 1.22.4; no Debian trixie fix yet). Only the krb5 client libraries are installed as transitive `curl`/GnuTLS dependencies; no KDC server binary or service is installed in the image. Reviewed 2026-12-19. |
 | CVE-2026-144713 | `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` | Not affected — `vulnerable_code_not_in_execute_path` | Cross-realm Kerberos `auth_to_local` principal mapping bypass (fixed upstream in 1.22.4; no Debian trixie fix yet; tracked at [#1159](https://github.com/Aelira-AI/aelira-core/issues/1159)). Aelira Core uses zero Kerberos authentication, realms, or `auth_to_local` rules. Reviewed 2026-12-22. |
+| CVE-2026-144715 | `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` | Not affected — `vulnerable_code_not_present` | Integer overflow in MIT krb5 `kadmind` set-key administrative handling (fixed upstream in 1.22.4; no Debian trixie fix yet; tracked at [#1169](https://github.com/Aelira-AI/aelira-core/issues/1169)). Only the krb5 client libraries are installed as transitive `curl`/GnuTLS dependencies; no `kadmind` or `krb5-admin-server` binary is installed in the image. Reviewed 2026-12-23. |
+
+## Mozilla NSS (`libnss3` 2:3.110-1+deb13u5)
+
+Tracked at [#1169](https://github.com/Aelira-AI/aelira-core/issues/1169). Debian trixie ships `2:3.110-1+deb13u5` with no fixed version available yet.
+
+| CVE | Packages | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-149235 | `libnss3` | Affected — accepted pending Debian trixie fix (expires `2027-02-02`) | Race-condition use-after-free (denial of service) in Mozilla NSS libraries. In the API image, `libnss3` is installed only as a Playwright Chromium Linux certificate-store dependency (Chromium uses BoringSSL for TLS) and Poppler PDF signature dependency; no NSS network daemon is exposed and any worker crash is contained by job isolation and container restarts. Reviewed 2026-12-23. |
 
 ## GNU C Library (`libc-bin`, `libc6` 2.41-12+deb13u6)
 
