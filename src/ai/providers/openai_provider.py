@@ -13,6 +13,11 @@ from typing import Dict, Any, Optional, List
 
 from .base import LLMProvider, LLMResponse, ProviderCapability
 from .types import ProviderConfig, ProviderType
+from ..thinking import (
+    is_openai_hosted_endpoint,
+    requires_no_think,
+    strip_thinking_blocks,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +136,17 @@ class OpenAIProvider(LLMProvider):
         start_time = time.perf_counter()
 
         try:
+            payload: Dict[str, Any] = {
+                "model": model,
+                "messages": messages,
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+            }
+            if requires_no_think(model) and not is_openai_hosted_endpoint(
+                self.api_base
+            ):
+                payload["chat_template_kwargs"] = {"enable_thinking": False}
+
             async with httpx.AsyncClient() as client:
                 response = await client.post(
                     f"{self.api_base}/chat/completions",
@@ -138,12 +154,7 @@ class OpenAIProvider(LLMProvider):
                         "Authorization": f"Bearer {self.api_key}",
                         "Content-Type": "application/json",
                     },
-                    json={
-                        "model": model,
-                        "messages": messages,
-                        "max_tokens": max_tokens,
-                        "temperature": temperature,
-                    },
+                    json=payload,
                     timeout=float(self.timeout),
                 )
 
@@ -161,8 +172,8 @@ class OpenAIProvider(LLMProvider):
             usage = data.get("usage", {})
 
             if choices:
-                content = choices[0].get("message", {}).get("content", "")
-                return content.strip(), elapsed, usage
+                raw_content = choices[0].get("message", {}).get("content")
+                return strip_thinking_blocks(raw_content), elapsed, usage
 
             return "ERROR: No content in response", elapsed, None
 

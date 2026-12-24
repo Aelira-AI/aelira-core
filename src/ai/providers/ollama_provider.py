@@ -14,11 +14,13 @@ from typing import Dict, Any, Optional, List
 
 from .base import LLMProvider, LLMResponse, ProviderCapability
 from .types import OLLAMA_EVALUATED_MODELS, ProviderConfig, ProviderType
+from ..thinking import (
+    THINKING_MODE_MODELS as THINKING_MODE_MODELS,
+    requires_no_think,
+    strip_thinking_blocks,
+)
 
 logger = logging.getLogger(__name__)
-
-# Models that require thinking mode to be disabled
-THINKING_MODE_MODELS = ["qwen3", "deepseek-r1"]
 
 
 class OllamaProvider(LLMProvider):
@@ -153,10 +155,7 @@ class OllamaProvider(LLMProvider):
     @staticmethod
     def _requires_no_think(model_name: str) -> bool:
         """Check if model requires thinking mode to be disabled."""
-        model_lower = model_name.lower()
-        return any(
-            thinking_model in model_lower for thinking_model in THINKING_MODE_MODELS
-        )
+        return requires_no_think(model_name)
 
     def _prepare_prompt(self, prompt: str, model_name: str) -> str:
         """Prepare prompt with model-specific prefixes."""
@@ -165,13 +164,9 @@ class OllamaProvider(LLMProvider):
         return prompt
 
     @staticmethod
-    def _clean_response(content: str) -> str:
+    def _clean_response(content: Optional[str]) -> str:
         """Clean response content, removing thinking mode artifacts."""
-        import re
-
-        content = re.sub(r"<think>\s*</think>", "", content)
-        content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL)
-        return content.strip()
+        return strip_thinking_blocks(content)
 
     def _check_model_available(self, model: str) -> bool:
         """Check if a model is available."""
@@ -198,19 +193,43 @@ class OllamaProvider(LLMProvider):
             if images:
                 messages[-1]["images"] = images
 
-            # Run in thread pool to avoid blocking
-            loop = asyncio.get_event_loop()
-            response = await loop.run_in_executor(
-                None,
-                lambda: self._get_client().chat(
+            disable_thinking = self._requires_no_think(model)
+
+            def _invoke_chat() -> Any:
+                client = self._get_client()
+                if disable_thinking:
+                    try:
+                        return client.chat(
+                            model=model,
+                            messages=messages,
+                            options=options,
+                            think=False,
+                        )
+                    except TypeError:
+                        # Older ollama-python clients/stubs without the `think` kwarg.
+                        pass
+                return client.chat(
                     model=model,
                     messages=messages,
                     options=options,
-                ),
-            )
+                )
+
+            # Run in thread pool to avoid blocking
+            loop = asyncio.get_event_loop()
+            response = await loop.run_in_executor(None, _invoke_chat)
 
             elapsed = time.perf_counter() - start_time
-            content = self._clean_response(response["message"]["content"])
+            message = (
+                response.get("message", {})
+                if isinstance(response, dict)
+                else getattr(response, "message", {})
+            )
+            raw_content = (
+                message.get("content")
+                if isinstance(message, dict)
+                else getattr(message, "content", "")
+            )
+            content = self._clean_response(raw_content)
             return content, elapsed
 
         except Exception as e:
