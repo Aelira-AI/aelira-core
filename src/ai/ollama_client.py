@@ -24,6 +24,7 @@ import logging
 from .wcag_knowledge_base import WCAGKnowledgeBase
 
 from .severity_rules import resolve_severity
+from .thinking import strip_thinking_blocks
 
 logger = logging.getLogger(__name__)
 
@@ -214,13 +215,7 @@ class OllamaClient:
         Returns:
             Cleaned content with thinking tags removed
         """
-        import re
-
-        # Remove empty thinking tags
-        content = re.sub(r"<think>\s*</think>", "", content)
-        # Remove thinking tags with content (fallback for models that still think)
-        content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL)
-        return content.strip()
+        return strip_thinking_blocks(content)
 
     async def classify_issue(
         self, rule_id: str, impact: str, html_snippet: str, selector: str
