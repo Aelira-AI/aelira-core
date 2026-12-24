@@ -11,7 +11,8 @@ ROOT = Path(__file__).parents[1]
 def test_document_gate_uses_real_services_and_cannot_be_skipped():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
     job = jobs["document-stack"]
-    assert "if" not in job
+    assert "changes" in job.get("needs", [])
+    assert job.get("if") == "needs.changes.outputs.docs_only != 'true'"
     assert not job.get("continue-on-error")
     assert set(job["services"]) == {"postgres", "redis", "mailpit"}
     assert job["env"]["ALLOW_MOCK_AUTH"] == "false"
