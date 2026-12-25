@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Printed-equation verification now supports opt-in cross-model blind consensus (`secondary_alt_text_client` + `allow_cross_model_consensus=True` on `MathFixer` and `PDFRemediator`) with a deterministic MathML completeness guard (`is_complete_mathml` blocking unbalanced delimiters and trailing operators/prefix functions) and fail-closed distinct-model enforcement in both `MathFixer` and `PrintedEquationContract`/`scan_fix_service`, while preserving single-model visual round-trip verification as the default ([#1180](https://github.com/Aelira-AI/aelira-core/issues/1180)).
+
 ### Fixed
 - Local reasoning-capable vision models (`qwen3`, `qwen3.5`, `deepseek-r1`) now disable thinking mode at the provider boundary (`think=False` for Ollama and `chat_template_kwargs.enable_thinking=False` for self-hosted OpenAI-compatible endpoints) and strip closed or truncated `<think>` blocks before strict equation JSON parsing while leaving hosted OpenAI requests unchanged ([#1180](https://github.com/Aelira-AI/aelira-core/issues/1180)).
 - Media scan detail pages now display generated transcripts, WebVTT captions, and SRT captions from `structure.transcription_output` with companion file downloads (`.txt`, `.vtt`, `.srt`) and explicit human-review framing, and removed the unused `DownloadFixes` and `FormatDownloadButton` components ([#648](https://github.com/Aelira-AI/aelira-core/issues/648)).

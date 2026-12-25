@@ -119,6 +119,7 @@ from .math_fixer import (
     PendingScannedRegionAssociation,
 )
 from .handwritten_equation_verifier import HandwrittenEquationVerificationEvidence
+from .printed_equation_verifier import PrintedEquationConsensusEvidence
 from .equation_image_source import WorkingEquationRegionOccurrence
 from src.education.math_contracts import (
     CONCRETE_MATH_ISSUE_TYPES,
@@ -413,14 +414,18 @@ def _printed_equation_contract(
     semantic, locator, saved, normalized_source_sha256 = (
         _visual_equation_contract_parts(path, pending, association)
     )
-    roundtrip = PrintedEquationRoundtripEvidenceV1(
-        evidence_kind="printed_equation_roundtrip_v1",
-        **asdict(pending.verification_evidence),
-    )
     consensus = PrintedEquationConsensusEvidenceV1(
         evidence_kind="printed_equation_consensus_v1",
         **asdict(consensus_evidence),
     )
+    if isinstance(pending.verification_evidence, PrintedEquationConsensusEvidence):
+        verification_evidence: tuple[Any, ...] = (consensus, saved)
+    else:
+        roundtrip = PrintedEquationRoundtripEvidenceV1(
+            evidence_kind="printed_equation_roundtrip_v1",
+            **asdict(pending.verification_evidence),
+        )
+        verification_evidence = (roundtrip, consensus, saved)
 
     specialist_material = {
         "contract_kind": "printed_equation",
@@ -431,7 +436,7 @@ def _printed_equation_contract(
     specialist_sha256 = canonical_sha256(specialist_material)
     contract_material = {
         **specialist_material,
-        "verification_evidence": (roundtrip, consensus, saved),
+        "verification_evidence": verification_evidence,
         "specialist_sha256": specialist_sha256,
     }
     return PrintedEquationContract(
@@ -911,6 +916,8 @@ class PdfRemediator(BaseRemediator):
         ai_client: Optional[Any] = None,
         *,
         alt_text_client: Optional[Any] = None,
+        secondary_alt_text_client: Optional[Any] = None,
+        allow_cross_model_consensus: bool = False,
         font_recovery_manifest: Optional[FontRecoveryManifest] = None,
         semantic_recovery_manifest: Optional[ReviewedSemanticManifest] = None,
     ):
@@ -928,6 +935,8 @@ class PdfRemediator(BaseRemediator):
         super().__init__(
             file_path, issues, config, ai_client, alt_text_client=alt_text_client
         )
+        self.secondary_alt_text_client = secondary_alt_text_client
+        self.allow_cross_model_consensus = bool(allow_cross_model_consensus)
         # Working-copy state: every remediation runs against a staged copy in
         # a private temp directory so no in-place pass (TableTagger flushes,
         # reading-order rewrites) can ever mutate the original bytes.
@@ -1603,6 +1612,8 @@ class PdfRemediator(BaseRemediator):
                     struct_tree=self._struct_tree,
                     ai_client=None,
                     alt_text_client=self.alt_text_client,
+                    secondary_alt_text_client=self.secondary_alt_text_client,
+                    allow_cross_model_consensus=self.allow_cross_model_consensus,
                     file_path=self.file_path,
                 )
                 results = specialist.fix(issues)
@@ -4076,7 +4087,16 @@ class PdfRemediator(BaseRemediator):
                 continue
             remaining_manual.remove(matching[0])
             self.result.manual_count -= 1
-            evidence = asdict(staged.verification_evidence)
+            evidence = (
+                {
+                    "evidence_kind": "printed_equation_consensus_v1",
+                    **asdict(staged.verification_evidence),
+                }
+                if isinstance(
+                    staged.verification_evidence, PrintedEquationConsensusEvidence
+                )
+                else asdict(staged.verification_evidence)
+            )
             pending = staged.pending_association
             source_locator = (
                 pending.locator.model_dump(mode="json")

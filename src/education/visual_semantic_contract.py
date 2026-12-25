@@ -1014,7 +1014,7 @@ class PrintedEquationContract(BaseModel):
     semantic_output: SemanticOutput
     normalized_source_sha256: str = Field(pattern=_SHA256_PATTERN)
     verification_evidence: tuple[VerificationEvidence, ...] = Field(
-        min_length=3, max_length=3
+        min_length=2, max_length=3
     )
     specialist_sha256: str = Field(pattern=_SHA256_PATTERN)
     contract_sha256: str = Field(pattern=_SHA256_PATTERN)
@@ -1042,28 +1042,43 @@ class PrintedEquationContract(BaseModel):
             if isinstance(item, ScannedRegionFormulaSavedEvidenceV1)
         ]
         if (
-            len(roundtrip) != 1
+            len(roundtrip) not in {0, 1}
             or len(consensus) != 1
             or len(standalone) + len(scanned) != 1
         ):
             raise ValueError(
-                "printed equations require exact roundtrip, consensus and "
-                "saved evidence"
+                "printed equations require consensus, saved evidence, and either "
+                "roundtrip or cross-model consensus"
             )
         saved = standalone[0] if standalone else scanned[0]
-        roundtrip_evidence = roundtrip[0]
-        if (
-            not roundtrip_evidence.passed
-            or roundtrip_evidence.ink_iou < roundtrip_evidence.required_ink_iou
-            or roundtrip_evidence.pixel_similarity
-            < roundtrip_evidence.required_pixel_similarity
-        ):
-            raise ValueError("printed equation roundtrip evidence must pass its policy")
-        if self.normalized_source_sha256 != roundtrip_evidence.source_sha256:
-            raise ValueError(
-                "normalized source digest does not match roundtrip evidence"
-            )
-        if self.normalized_source_sha256 != consensus[0].source_sha256:
+        consensus_evidence = consensus[0]
+        if len(roundtrip) == 1:
+            roundtrip_evidence = roundtrip[0]
+            if (
+                not roundtrip_evidence.passed
+                or roundtrip_evidence.ink_iou < roundtrip_evidence.required_ink_iou
+                or roundtrip_evidence.pixel_similarity
+                < roundtrip_evidence.required_pixel_similarity
+            ):
+                raise ValueError(
+                    "printed equation roundtrip evidence must pass its policy"
+                )
+            if self.normalized_source_sha256 != roundtrip_evidence.source_sha256:
+                raise ValueError(
+                    "normalized source digest does not match roundtrip evidence"
+                )
+        else:
+            if (
+                consensus_evidence.primary_provider.casefold(),
+                consensus_evidence.primary_model.casefold(),
+            ) == (
+                consensus_evidence.verifier_provider.casefold(),
+                consensus_evidence.verifier_model.casefold(),
+            ):
+                raise ValueError(
+                    "printed equations without roundtrip require cross-model consensus"
+                )
+        if self.normalized_source_sha256 != consensus_evidence.source_sha256:
             raise ValueError(
                 "normalized source digest does not match consensus evidence"
             )

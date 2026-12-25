@@ -256,12 +256,18 @@ def _validated_evidence(
 ) -> (
     VerificationEvidence
     | HandwrittenVerificationEvidence
+    | PrintedEquationConsensusEvidenceV1
     | ChemicalStructureRecognitionEvidenceV1
     | ChemicalFormulaRecognitionEvidenceV1
     | CommutativeDiagramRecognitionEvidenceV1
 ):
     """Validate one active compatibility projection without coercing variants."""
     raw = value.model_dump(mode="json") if hasattr(value, "model_dump") else value
+    if (
+        isinstance(raw, dict)
+        and raw.get("evidence_kind") == "printed_equation_consensus_v1"
+    ):
+        return PrintedEquationConsensusEvidenceV1.model_validate(raw)
     if (
         isinstance(raw, dict)
         and raw.get("evidence_kind") == "chemical_structure_recognition_v1"
@@ -290,6 +296,21 @@ def valid_image_equation_evidence(value: Any) -> bool:
         return False
     if isinstance(evidence, HandwrittenVerificationEvidence):
         return evidence.passed is True
+    if isinstance(evidence, PrintedEquationConsensusEvidenceV1):
+        return (
+            evidence.passed is True
+            and evidence.policy_version == PRINTED_VERIFIER_POLICY_VERSION
+            and evidence.policy_sha256 == PRINTED_VERIFIER_POLICY_SHA256
+            and evidence.verifier_prompt_sha256 == PRINTED_VERIFIER_PROMPT_SHA256
+            and (
+                evidence.primary_provider.casefold(),
+                evidence.primary_model.casefold(),
+            )
+            != (
+                evidence.verifier_provider.casefold(),
+                evidence.verifier_model.casefold(),
+            )
+        )
     return bool(
         evidence.passed
         and evidence.threshold_version == IMAGE_EQUATION_THRESHOLD_VERSION
@@ -416,7 +437,7 @@ def _valid_image_contract_binding(
             or consensus[0].source_sha256 != contract.normalized_source_sha256
         ):
             return False
-        contract_evidence = next(
+        roundtrip_evidence = next(
             (
                 evidence
                 for evidence in contract.verification_evidence
@@ -424,8 +445,22 @@ def _valid_image_contract_binding(
             ),
             None,
         )
-        expected_type = VerificationEvidence
-        exclude_evidence_kind = True
+        if roundtrip_evidence is not None:
+            contract_evidence = roundtrip_evidence
+            expected_type = VerificationEvidence
+            exclude_evidence_kind = True
+        else:
+            if (
+                consensus[0].primary_provider.casefold(),
+                consensus[0].primary_model.casefold(),
+            ) == (
+                consensus[0].verifier_provider.casefold(),
+                consensus[0].verifier_model.casefold(),
+            ):
+                return False
+            contract_evidence = consensus[0]
+            expected_type = PrintedEquationConsensusEvidenceV1
+            exclude_evidence_kind = False
     elif isinstance(contract, HandwrittenEquationContract):
         contract_evidence = next(
             (
