@@ -107,7 +107,7 @@ printf '%s\n' "$builder" > "$output/provenance/frozen-builder-id.txt"
 docker run --rm --platform "linux/$arch" --user "$(id -u):$(id -g)" \
   --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
   --cap-drop ALL --security-opt no-new-privileges \
-  "$builder" /bin/bash -euo pipefail -c 'test "$(dpkg --print-architecture)" = "$1"; test "$(dpkg-query -W libexpat1 | cut -f2)" = 2.7.4-1ubuntu0.5' sh "$arch"
+  "$builder" /bin/bash -euo pipefail -c 'test "$(dpkg --print-architecture)" = "$1"; test "$(dpkg-query -W libexpat1 | cut -f2)" = 2.7.4-1ubuntu0.6' sh "$arch"
 docker run --rm --platform "linux/$arch" --user "$(id -u):$(id -g)" \
   --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
   --cap-drop ALL --security-opt no-new-privileges "$builder" \
@@ -129,9 +129,9 @@ for build in a b; do
 done
 
 for artifact in \
-  'expat_2.7.4-1ubuntu0.5+aelira1.dsc' \
-  'expat_2.7.4-1ubuntu0.5+aelira1.debian.tar.xz' \
-  "libexpat1_2.7.4-1ubuntu0.5+aelira1_${arch}.deb"; do
+  'expat_2.7.4-1ubuntu0.6+aelira1.dsc' \
+  'expat_2.7.4-1ubuntu0.6+aelira1.debian.tar.xz' \
+  "libexpat1_2.7.4-1ubuntu0.6+aelira1_${arch}.deb"; do
   cmp "$output/build-a/$artifact" "$output/build-b/$artifact"
   sha256sum "$output/build-a/$artifact" >> "$output/reproducible-sha256.txt"
 done
@@ -142,7 +142,7 @@ for build in a b; do
   grep -Eq '^# ERROR: 0$' "$output/build-$build/upstream-tests.log"
 done
 
-deb="$output/build-a/libexpat1_2.7.4-1ubuntu0.5+aelira1_${arch}.deb"
+deb="$output/build-a/libexpat1_2.7.4-1ubuntu0.6+aelira1_${arch}.deb"
 mkdir "$output/extracted"
 docker run --rm --platform "linux/$arch" --user "$(id -u):$(id -g)" \
   --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
@@ -151,7 +151,7 @@ docker run --rm --platform "linux/$arch" --user "$(id -u):$(id -g)" \
   "$builder" /bin/bash -euo pipefail -c 'dpkg-deb -x /candidate.deb /extracted; dpkg-deb -f /candidate.deb Package; dpkg-deb -f /candidate.deb Version; dpkg-deb -f /candidate.deb Architecture' \
   > "$output/package-metadata.txt"
 grep -Fx 'libexpat1' "$output/package-metadata.txt"
-grep -Fx '2.7.4-1ubuntu0.5+aelira1' "$output/package-metadata.txt"
+grep -Fx '2.7.4-1ubuntu0.6+aelira1' "$output/package-metadata.txt"
 grep -Fx "$arch" "$output/package-metadata.txt"
 triplet="$(case "$arch" in arm64) echo aarch64-linux-gnu ;; amd64) echo x86_64-linux-gnu ;; esac)"
 lib="$output/extracted/usr/lib/$triplet/libexpat.so.1.11.2"

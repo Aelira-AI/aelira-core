@@ -2427,6 +2427,38 @@
       "reviewed": "2026-12-23",
       "expires": "2027-02-02",
       "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-151077",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libclone-perl",
+          "installedVersion": "0.47-1+b1"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Use-after-free in CPAN Clone before 0.53 when cloning Perl threads::shared arrays past recursion limits (no Debian trixie fix yet; issue #1187). libclone-perl ships in the API image only as a transitive Perl/TeX Live tool dependency; no Perl process in Aelira Core clones untrusted or threads::shared structures.",
+      "reviewed": "2026-12-26",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
+    },
+    {
+      "id": "CVE-2026-151078",
+      "osFamily": "debian",
+      "packages": [
+        {
+          "name": "libclone-perl",
+          "installedVersion": "0.47-1+b1"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "reason": "Use-after-free and type confusion in CPAN Clone before 0.53 when tied FETCH frees a source during Clone::clone (no Debian trixie fix yet; issue #1187). libclone-perl ships in the API image only as a transitive Perl/TeX Live tool dependency; no Perl process in Aelira Core invokes Clone::clone on untrusted or tied inputs.",
+      "reviewed": "2026-12-26",
+      "expires": "2027-02-02",
+      "disclosure": "docs/security/known-unfixed-advisories-0.15.0.md"
     }
   ]
 }
