@@ -1,9 +1,9 @@
 # Ubuntu Expat source backport candidate
 
-This directory builds an honest `2.7.4-1ubuntu0.5+aelira1` Ubuntu 26.04
-`libexpat1` package from Ubuntu's `2.7.4-1ubuntu0.5` source. It keeps Ubuntu's
+This directory builds an honest `2.7.4-1ubuntu0.6+aelira1` Ubuntu 26.04
+`libexpat1` package from Ubuntu's `2.7.4-1ubuntu0.6` source. It keeps Ubuntu's
 existing patch stack, build flags, package layout, SONAME, and Expat feature
-settings. Ubuntu's own patch stack in `2.7.4-1ubuntu0.5` now contains the
+settings. Ubuntu's own patch stack in `2.7.4-1ubuntu0.6` now contains the
 upstream fixes for CVE-2026-93990, CVE-2026-102633, and CVE-2026-77214 —
 verified against the pinned snapshot's Debian tarball (sha256
 `08f4f7d2cf8ec08012289e200f974e98ba84fed7adaf4ee133d55d361b74c801`) — so no
@@ -28,7 +28,7 @@ Use `arm64` on an aarch64 runner. The harness rejects unsupported runner
 architectures, a mismatched Docker daemon, and a runner architecture that
 differs from the expected CI matrix entry. With no saved inputs, it pulls the
 pinned multi-architecture Ubuntu image, enables signed Ubuntu source indexes,
-downloads the exact `2.7.4-1ubuntu0.5` source, checks all three input hashes,
+downloads the exact `2.7.4-1ubuntu0.6` source, checks all three input hashes,
 and provisions build dependencies once. The signed APT source and binary
 index material, archive keyring, source fetch logs, base/toolchain package
 lists, exact added/upgraded package DEBs and hashes, and frozen builder image
@@ -140,7 +140,7 @@ separate builds with the same authenticated inputs and frozen builder. It
 does not assert identical bytes across future APT snapshots or architectures.
 
 Upstream commit provenance. Each fix is now inherited from Ubuntu's own
-`2.7.4-1ubuntu0.5` patch stack; the Aelira patches in the third column are
+`2.7.4-1ubuntu0.6` patch stack; the Aelira patches in the third column are
 the historical overlay copies kept in this directory, no longer applied.
 
 | Advisory | Upstream commit | Historical Aelira patch (not applied) | Inherited from Ubuntu via |
@@ -160,7 +160,7 @@ existing `FASTCALL` declaration; the 77214 patch accounted for Ubuntu's
 existing `XML_INDEX_MAX` overflow guard; and the 93990 test helper cast
 `malloc` for Ubuntu's C++ test target. The security logic and test expectations
 were always upstream's. `upstream-102633.patch` was unmodified. Ubuntu's
-`2.7.4-1ubuntu0.5` patch stack supersedes all of them.
+`2.7.4-1ubuntu0.6` patch stack supersedes all of them.
 
 CVE-2026-76957 is already represented by Ubuntu's two inherited patches.
 CVE-2026-76956 concerns Expat 2.8.2/2.8.3 `getentropy` handling; this

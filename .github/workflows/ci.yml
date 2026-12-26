@@ -148,7 +148,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/aelira-deb-cache-expat
-          key: aelira-debs-expat-20261208T000000Z-amd64-v1
+          key: aelira-debs-expat-20261226T000000Z-amd64-v1
       - name: Authenticate source, repeat offline native builds, and probe installed package
         env:
           AELIRA_EXPAT_EXPECT_ARCH: ${{ matrix.arch }}

@@ -51,6 +51,15 @@ routes that handle images use Pillow, not ImageMagick.
 | CVE-2026-144713 | `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` | Not affected — `vulnerable_code_not_in_execute_path` | Cross-realm Kerberos `auth_to_local` principal mapping bypass (fixed upstream in 1.22.4; no Debian trixie fix yet; tracked at [#1159](https://github.com/Aelira-AI/aelira-core/issues/1159)). Aelira Core uses zero Kerberos authentication, realms, or `auth_to_local` rules. Reviewed 2026-12-22. |
 | CVE-2026-144715 | `libgssapi-krb5-2`, `libk5crypto3`, `libkrb5-3`, `libkrb5support0` | Not affected — `vulnerable_code_not_present` | Integer overflow in MIT krb5 `kadmind` set-key administrative handling (fixed upstream in 1.22.4; no Debian trixie fix yet; tracked at [#1169](https://github.com/Aelira-AI/aelira-core/issues/1169)). Only the krb5 client libraries are installed as transitive `curl`/GnuTLS dependencies; no `kadmind` or `krb5-admin-server` binary is installed in the image. Reviewed 2026-12-23. |
 
+## Perl Clone (`libclone-perl` 0.47-1+b1)
+
+Tracked at [#1187](https://github.com/Aelira-AI/aelira-core/issues/1187). Upstream CPAN `Clone` fixed both issues in `0.53`; Debian trixie ships `0.47-1+b1` with no fixed version available yet.
+
+| CVE | Package | Review | Rationale |
+| --- | --- | --- | --- |
+| CVE-2026-151077 | `libclone-perl` | Not affected — `vulnerable_code_not_in_execute_path` | Use-after-free in CPAN `Clone` before `0.53` when cloning Perl `threads::shared` arrays past recursion limits. `libclone-perl` is installed only as a transitive Perl/TeX Live tool dependency; no Perl process in Aelira Core clones untrusted or `threads::shared` structures. Reviewed 2026-12-26. |
+| CVE-2026-151078 | `libclone-perl` | Not affected — `vulnerable_code_not_in_execute_path` | Use-after-free and type confusion in CPAN `Clone` before `0.53` when a tied `FETCH` frees a source during `Clone::clone`. `libclone-perl` is installed only as a transitive Perl/TeX Live tool dependency; no Perl process in Aelira Core invokes `Clone::clone` on untrusted or tied inputs. Reviewed 2026-12-26. |
+
 ## Mozilla NSS (`libnss3` 2:3.110-1+deb13u5)
 
 Tracked at [#1169](https://github.com/Aelira-AI/aelira-core/issues/1169). Debian trixie ships `2:3.110-1+deb13u5` with no fixed version available yet.

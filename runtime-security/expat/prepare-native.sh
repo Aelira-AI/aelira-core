@@ -16,7 +16,7 @@ case "$(uname -m):$arch" in aarch64:arm64|x86_64:amd64) ;; *) exit 1 ;; esac
 # Index diet for amd64 (issue #1053): binary indexes keep the base-image
 # component set (quilt and devscripts, both build inputs, ship in universe),
 # while SOURCE indexes are restricted to main -- the only source package
-# this recipe resolves is expat 2.7.4-1ubuntu0.5 (resolute-security and
+# this recipe resolves is expat 2.7.4-1ubuntu0.6 (resolute-security and
 # resolute-updates pockets). A blanket deb-src over every component made
 # each update below carry the universe and multiverse source indexes
 # (~16 MB and ~2 MB compressed) that nothing here reads, which is what
@@ -136,12 +136,12 @@ retry_step() {
 
 # Reproducibility pin. The Ubuntu source version below and this snapshot
 # stamp move together and must be re-pinned in the same change; the pair
-# verified on 2026-12-08 is 20261208T000000Z plus 2.7.4-1ubuntu0.5,
+# verified on 2026-12-08 is 20261226T000000Z plus 2.7.4-1ubuntu0.6,
 # because Ubuntu superseded 2.7.4-1ubuntu0.4 in the live pockets and the
 # arm64 lane died with "Version 2.7.4-1ubuntu0.4 ... not found" in run
 # 47938800561. Evidence paths for the pair:
-# https://snapshot.ubuntu.com/ubuntu/20261208T000000Z/dists/resolute-security/main/binary-amd64/Packages
-# offers libexpat1 2.7.4-1ubuntu0.5, and the same suite's source/Sources
+# https://snapshot.ubuntu.com/ubuntu/20261226T000000Z/dists/resolute-security/main/binary-amd64/Packages
+# offers libexpat1 2.7.4-1ubuntu0.6, and the same suite's source/Sources
 # offers the expat source with exactly the hashes recorded in
 # inputs.sha256. Override the stamp with AELIRA_EXPAT_UBUNTU_SNAPSHOT; an
 # explicitly empty value keeps the live mirrors, which is the
@@ -157,12 +157,12 @@ retry_step() {
 # source-only stanza on the amd64 snapshot tree (added below, after the
 # tool install supplies the TLS bundle) serves both architectures the
 # same signed bytes. Re-verified 2026-12-08 in the pinned base image on
-# both platforms: at stamp 20261208T000000Z libexpat1 and the expat source
-# are carried at 2.7.4-1ubuntu0.5 in resolute-security and
+# both platforms: at stamp 20261226T000000Z libexpat1 and the expat source
+# are carried at 2.7.4-1ubuntu0.6 in resolute-security and
 # resolute-updates, the live ports give the same version to the arm64
 # binaries, and the tool install resolves alongside ca-certificates
 # 20261130ubuntu0.26.04.1 and openssl 3.5.5-1ubuntu3.8.
-snapshot_stamp="${AELIRA_EXPAT_UBUNTU_SNAPSHOT-20261208T000000Z}"
+snapshot_stamp="${AELIRA_EXPAT_UBUNTU_SNAPSHOT-20261226T000000Z}"
 
 # ---------------------------------------------------------------------------
 # Stamp-keyed deb cache -- amd64 pinned-snapshot lanes only.
@@ -203,9 +203,9 @@ if [[ -n "$deb_cache" ]]; then
     cache_marker="$deb_cache/cache-marker.json"
     if [[ ! -f "$cache_marker" ]]; then
       echo "deb-cache: miss: cache-marker.json absent; running the online path, then populating" | tee -a "$cache_status"
-    elif ! grep -qF "\"stamp\": \"$snapshot_stamp\", \"arch\": \"amd64\", \"libexpat\": \"2.7.4-1ubuntu0.5\"" "$cache_marker" \
+    elif ! grep -qF "\"stamp\": \"$snapshot_stamp\", \"arch\": \"amd64\", \"libexpat\": \"2.7.4-1ubuntu0.6\"" "$cache_marker" \
       || ! grep -qF '"source_index": 1' "$cache_marker"; then
-      echo "deb-cache: miss: marker does not match stamp=$snapshot_stamp arch=amd64 libexpat=2.7.4-1ubuntu0.5 source_index=1" | tee -a "$cache_status"
+      echo "deb-cache: miss: marker does not match stamp=$snapshot_stamp arch=amd64 libexpat=2.7.4-1ubuntu0.6 source_index=1" | tee -a "$cache_status"
     elif [[ ! -f "$deb_cache/archives.sha256" || ! -f "$deb_cache/lists.sha256" ]]; then
       echo "deb-cache: miss: archives.sha256 or lists.sha256 manifest absent" | tee -a "$cache_status"
     elif ! (cd "$deb_cache/archives" && sha256sum --quiet -c "$deb_cache/archives.sha256"); then
@@ -324,14 +324,14 @@ if (( deb_cache_hit )); then
   tool_install_status=0
   try_step 'install build tooling and libexpat1 from deb cache' 1200 /provenance/tool-install-offline.log \
     apt-get "${apt_opts[@]}" -o Acquire::Retries=0 install -y --no-download \
-    ca-certificates dpkg-dev quilt devscripts python3 binutils libexpat1=2.7.4-1ubuntu0.5 || tool_install_status=$?
+    ca-certificates dpkg-dev quilt devscripts python3 binutils libexpat1=2.7.4-1ubuntu0.6 || tool_install_status=$?
   if (( tool_install_status != 0 )); then
     echo "deb-cache: offline tool install failed (status $tool_install_status); falling back to the online install" | tee -a "$cache_status"
   fi
 fi
 if (( tool_install_status != 0 )); then
   retry_step 'install build tooling and libexpat1' 3 1200 /provenance/tool-install.log \
-    apt-get "${apt_opts[@]}" install -y ca-certificates dpkg-dev quilt devscripts python3 binutils libexpat1=2.7.4-1ubuntu0.5
+    apt-get "${apt_opts[@]}" install -y ca-certificates dpkg-dev quilt devscripts python3 binutils libexpat1=2.7.4-1ubuntu0.6
 fi
 if [[ "$arch" = arm64 ]]; then
   if [[ -n "$snapshot_stamp" ]]; then
@@ -377,8 +377,8 @@ if (( deb_cache_hit )); then
   run_step 'restore pinned source files from deb cache' 120 /provenance/deb-cache-source-copy.log \
     bash -c 'while read -r _digest name; do if [[ -n "$name" ]]; then cp "${AELIRA_EXPAT_DEB_CACHE}/sources/$name" /source-input/; fi; done < /recipe/inputs.sha256'
 elif (( source_index )); then
-  retry_step 'download expat 2.7.4-1ubuntu0.5 source' 3 600 /provenance/source-fetch.log \
-    apt-get "${apt_opts[@]}" source --download-only expat=2.7.4-1ubuntu0.5
+  retry_step 'download expat 2.7.4-1ubuntu0.6 source' 3 600 /provenance/source-fetch.log \
+    apt-get "${apt_opts[@]}" source --download-only expat=2.7.4-1ubuntu0.6
 else
   # One outer attempt by design: a heredoc-fed script cannot be replayed
   # across retry_step attempts (a second attempt would read an empty
@@ -418,14 +418,14 @@ if (( deb_cache_hit )); then
   # never to a red build.
   build_dep_status=0
   try_step 'install build dependencies from deb cache' 900 /provenance/build-dep-offline.log \
-    apt-get "${apt_opts[@]}" -o Acquire::Retries=0 build-dep -y --no-download ./expat_2.7.4-1ubuntu0.5.dsc || build_dep_status=$?
+    apt-get "${apt_opts[@]}" -o Acquire::Retries=0 build-dep -y --no-download ./expat_2.7.4-1ubuntu0.6.dsc || build_dep_status=$?
   if (( build_dep_status != 0 )); then
     echo "deb-cache: offline build-dep failed (status $build_dep_status); falling back to the online install" | tee -a "$cache_status"
   fi
 fi
 if (( build_dep_status != 0 )); then
   retry_step 'install build dependencies' 3 900 /provenance/build-dep.log \
-    apt-get "${apt_opts[@]}" build-dep -y ./expat_2.7.4-1ubuntu0.5.dsc
+    apt-get "${apt_opts[@]}" build-dep -y ./expat_2.7.4-1ubuntu0.6.dsc
 fi
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > /provenance/toolchain-packages.tsv
 # The base digest retains its original packages. Save every added/upgraded
@@ -555,7 +555,7 @@ if [[ -n "$deb_cache" && -d "$deb_cache" && "$arch" = amd64 && -n "$snapshot_sta
     ( cd "$deb_cache/lists" && find . -maxdepth 1 -type f -exec sha256sum {} + | sort > "$deb_cache/lists.sha256" ) &&
     test -s "$deb_cache/lists.sha256" &&
     copy_cached_inputs &&
-    printf '{"stamp": "%s", "arch": "amd64", "libexpat": "2.7.4-1ubuntu0.5", "source_index": 1, "prepared_utc": "%s"}\n' \
+    printf '{"stamp": "%s", "arch": "amd64", "libexpat": "2.7.4-1ubuntu0.6", "source_index": 1, "prepared_utc": "%s"}\n' \
       "$snapshot_stamp" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$deb_cache/cache-marker.json"
   } >> "$cache_status" 2>&1 || populate_status=$?
   if (( populate_status == 0 )); then
