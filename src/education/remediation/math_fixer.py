@@ -48,10 +48,12 @@ from src.education.remediation.handwritten_equation_verifier import (
     HandwrittenEquationVerificationRejected,
 )
 from src.education.remediation.printed_equation_verifier import (
+    INCOMPLETE_EXPRESSION,
     SEMANTIC_DISAGREEMENT,
     VERIFIER_DECLINED,
     PrintedEquationConsensusEvidence,
     PrintedEquationVerificationRejected,
+    consensus_is_cross_model,
     primary_reading_is_complete,
     printed_equation_agreement,
 )
@@ -108,6 +110,8 @@ PRINTED_EQUATION_VERIFIER_UNAVAILABLE_ERROR = "printed_equation_verifier_unavail
 PRINTED_EQUATION_VERIFIER_FAILED_ERROR = "printed_equation_verifier_failed"
 PRINTED_EQUATION_VERIFIER_DECLINED_ERROR = "printed_equation_verifier_declined"
 PRINTED_EQUATION_SEMANTIC_DISAGREEMENT_ERROR = "printed_equation_semantic_disagreement"
+PRINTED_EQUATION_INCOMPLETE_EXPRESSION_ERROR = "printed_equation_incomplete_expression"
+_EQUATION_TOO_LARGE_ERROR = "equation_too_large_for_verification"
 
 
 @dataclass(frozen=True)
@@ -140,7 +144,9 @@ class PendingEquationAssociation:
     provider_used: Optional[str]
     model_used: Optional[str]
     verification_evidence: (
-        MathVerificationEvidence | HandwrittenEquationVerificationEvidence
+        MathVerificationEvidence
+        | HandwrittenEquationVerificationEvidence
+        | PrintedEquationConsensusEvidence
     )
     # Present for every printed equation: the exact two-reading agreement the
     # saved-file contract must carry. Handwritten equations keep their own
@@ -160,7 +166,9 @@ class PendingScannedRegionAssociation:
     provider_used: Optional[str]
     model_used: Optional[str]
     verification_evidence: (
-        MathVerificationEvidence | HandwrittenEquationVerificationEvidence
+        MathVerificationEvidence
+        | HandwrittenEquationVerificationEvidence
+        | PrintedEquationConsensusEvidence
     )
     consensus_evidence: Optional[PrintedEquationConsensusEvidence] = None
 
@@ -240,7 +248,9 @@ class MathFixResult:
     provider_used: Optional[str] = None
     model_used: Optional[str] = None
     verification_evidence: Optional[
-        MathVerificationEvidence | HandwrittenEquationVerificationEvidence
+        MathVerificationEvidence
+        | HandwrittenEquationVerificationEvidence
+        | PrintedEquationConsensusEvidence
     ] = None
     pending_association: Optional[
         PendingEquationAssociation | PendingScannedRegionAssociation
@@ -299,6 +309,8 @@ class MathFixer:
         handwritten_recognizer: Optional[Any] = None,
         handwritten_verifier: Optional[Any] = None,
         printed_equation_second_reader: Optional[Any] = None,
+        secondary_alt_text_client: Optional[Any] = None,
+        allow_cross_model_consensus: bool = False,
         file_path: Optional[str] = None,
     ) -> None:
         self.pdf = pdf
@@ -315,7 +327,11 @@ class MathFixer:
         # alt_text_client_unavailable.
         if getattr(alt_text_client, "purpose", None) != "alt_text":
             alt_text_client = None
+        if getattr(secondary_alt_text_client, "purpose", None) != "alt_text":
+            secondary_alt_text_client = None
         self.alt_text_client = alt_text_client
+        self.secondary_alt_text_client = secondary_alt_text_client
+        self.allow_cross_model_consensus = bool(allow_cross_model_consensus)
         if image_source is None:
             from .equation_image_source import EquationImageSource
 
@@ -342,11 +358,16 @@ class MathFixer:
             handwritten_verifier = HandwrittenEquationVerifier(
                 alt_text_client, reading_refusal=equation_alt_text_is_ambiguous
             )
-        if printed_equation_second_reader is None and alt_text_client is not None:
+        second_reader_client = (
+            secondary_alt_text_client
+            if secondary_alt_text_client is not None
+            else alt_text_client
+        )
+        if printed_equation_second_reader is None and second_reader_client is not None:
             from .printed_equation_verifier import PrintedEquationSecondReader
 
             printed_equation_second_reader = PrintedEquationSecondReader(
-                alt_text_client
+                second_reader_client
             )
         self.printed_equation_second_reader = printed_equation_second_reader
         self.image_source = image_source
@@ -670,86 +691,32 @@ class MathFixer:
             scanned_region=scanned_region,
         )
 
-    def _prepare_printed_equation(
-        self,
-        validated: Any,
-        recognition: Any,
-        *,
-        page_number: int,
-        scanned_region: bool,
-    ) -> MathFixResult:
-        """Preserve the existing printed-equation verification path."""
-        try:
-            verification = self.equation_verifier.verify(validated, recognition.latex)
-        except EquationVerificationRejected as exc:
-            return MathFixResult(
-                success=False,
-                error=(
-                    "equation_too_large_for_verification"
-                    if str(exc) == RENDERER_DIMENSION_LIMIT
-                    else "equation_verification_failed"
-                ),
-                page_number=page_number,
-            )
-        except Exception:
-            return MathFixResult(
-                success=False,
-                error="equation_verification_failed",
-                page_number=page_number,
-            )
-        if getattr(verification, "passed", False) is not True:
-            return MathFixResult(
-                success=False,
-                error="equation_verification_failed",
-                page_number=page_number,
-            )
-        mathml_string = self._convert_to_mathml(recognition.latex)
+    def _canonicalize_printed_mathml(self, latex: str) -> Optional[str]:
+        mathml_string = self._convert_to_mathml(latex)
         if not mathml_string:
-            return MathFixResult(
-                success=False,
-                error="image_equation_conversion_failed",
-                page_number=page_number,
-            )
+            return None
         canonicalize = getattr(self.equation_verifier, "canonicalize_mathml", None)
         if callable(canonicalize):
             try:
                 canonical_mathml = canonicalize(mathml_string)
             except Exception:
-                return MathFixResult(
-                    success=False,
-                    error="image_equation_conversion_failed",
-                    page_number=page_number,
-                )
+                return None
             if not isinstance(canonical_mathml, str) or not canonical_mathml:
-                return MathFixResult(
-                    success=False,
-                    error="image_equation_conversion_failed",
-                    page_number=page_number,
-                )
-            mathml_string = canonical_mathml
-        expected_mathml_sha256 = getattr(verification, "mathml_sha256", None)
-        actual_mathml_sha256 = hashlib.sha256(mathml_string.encode("utf-8")).hexdigest()
-        if expected_mathml_sha256 != actual_mathml_sha256:
-            return MathFixResult(
-                success=False,
-                error="equation_verification_mismatch",
-                page_number=page_number,
-            )
-        evidence = self._bounded_verification_evidence(verification)
-        if evidence is None or evidence.source_sha256 != validated.normalized_sha256:
-            return MathFixResult(
-                success=False,
-                error="equation_verification_mismatch",
-                page_number=page_number,
-            )
-        refusal, consensus = self._printed_equation_second_reading(
-            validated,
-            recognition,
-            staged_mathml_sha256=actual_mathml_sha256,
-            page_number=page_number,
-        )
-        if refusal is not None:
-            return refusal
+                return None
+            return canonical_mathml
+        return mathml_string
+
+    def _stage_printed_equation(
+        self,
+        validated: Any,
+        recognition: Any,
+        *,
+        mathml_string: str,
+        evidence: MathVerificationEvidence | PrintedEquationConsensusEvidence,
+        consensus: PrintedEquationConsensusEvidence,
+        page_number: int,
+        scanned_region: bool,
+    ) -> MathFixResult:
         # The MathML here is the canonical string whose digest the
         # verification and the second reading both checked, so the label the
         # screen reader announces is read from what was verified.
@@ -811,6 +778,124 @@ class MathFixer:
             consensus_evidence=consensus,
         )
 
+    def _prepare_printed_equation_by_cross_model_consensus(
+        self,
+        validated: Any,
+        recognition: Any,
+        *,
+        page_number: int,
+        scanned_region: bool,
+    ) -> MathFixResult:
+        """Verify a printed equation via blind distinct-model consensus."""
+        mathml_string = self._canonicalize_printed_mathml(recognition.latex)
+        if not mathml_string:
+            return MathFixResult(
+                success=False,
+                error="image_equation_conversion_failed",
+                page_number=page_number,
+            )
+        actual_mathml_sha256 = hashlib.sha256(mathml_string.encode("utf-8")).hexdigest()
+        refusal, consensus = self._printed_equation_second_reading(
+            validated,
+            recognition,
+            staged_mathml_sha256=actual_mathml_sha256,
+            page_number=page_number,
+        )
+        if refusal is not None:
+            return refusal
+        if consensus is None or not consensus_is_cross_model(consensus):
+            return MathFixResult(
+                success=False,
+                error="equation_verification_failed",
+                page_number=page_number,
+            )
+        return self._stage_printed_equation(
+            validated,
+            recognition,
+            mathml_string=mathml_string,
+            evidence=consensus,
+            consensus=consensus,
+            page_number=page_number,
+            scanned_region=scanned_region,
+        )
+
+    def _prepare_printed_equation(
+        self,
+        validated: Any,
+        recognition: Any,
+        *,
+        page_number: int,
+        scanned_region: bool,
+    ) -> MathFixResult:
+        """Preserve the existing printed-equation verification path."""
+        visual_failed = False
+        verification = None
+        try:
+            verification = self.equation_verifier.verify(validated, recognition.latex)
+        except EquationVerificationRejected as exc:
+            if str(exc) == RENDERER_DIMENSION_LIMIT:
+                return MathFixResult(
+                    success=False,
+                    error=_EQUATION_TOO_LARGE_ERROR,
+                    page_number=page_number,
+                )
+            visual_failed = True
+        except Exception:
+            visual_failed = True
+        if visual_failed or getattr(verification, "passed", False) is not True:
+            if self.allow_cross_model_consensus:
+                return self._prepare_printed_equation_by_cross_model_consensus(
+                    validated,
+                    recognition,
+                    page_number=page_number,
+                    scanned_region=scanned_region,
+                )
+            return MathFixResult(
+                success=False,
+                error="equation_verification_failed",
+                page_number=page_number,
+            )
+        mathml_string = self._canonicalize_printed_mathml(recognition.latex)
+        if not mathml_string:
+            return MathFixResult(
+                success=False,
+                error="image_equation_conversion_failed",
+                page_number=page_number,
+            )
+        expected_mathml_sha256 = getattr(verification, "mathml_sha256", None)
+        actual_mathml_sha256 = hashlib.sha256(mathml_string.encode("utf-8")).hexdigest()
+        if expected_mathml_sha256 != actual_mathml_sha256:
+            return MathFixResult(
+                success=False,
+                error="equation_verification_mismatch",
+                page_number=page_number,
+            )
+        evidence = self._bounded_verification_evidence(verification)
+        if evidence is None or evidence.source_sha256 != validated.normalized_sha256:
+            return MathFixResult(
+                success=False,
+                error="equation_verification_mismatch",
+                page_number=page_number,
+            )
+        refusal, consensus = self._printed_equation_second_reading(
+            validated,
+            recognition,
+            staged_mathml_sha256=actual_mathml_sha256,
+            page_number=page_number,
+        )
+        if refusal is not None:
+            return refusal
+        assert consensus is not None
+        return self._stage_printed_equation(
+            validated,
+            recognition,
+            mathml_string=mathml_string,
+            evidence=evidence,
+            consensus=consensus,
+            page_number=page_number,
+            scanned_region=scanned_region,
+        )
+
     def _printed_equation_second_reading(
         self,
         validated: Any,
@@ -850,6 +935,8 @@ class MathFixer:
                 return refuse(PRINTED_EQUATION_VERIFIER_DECLINED_ERROR)
             if str(exc) == SEMANTIC_DISAGREEMENT:
                 return refuse(PRINTED_EQUATION_SEMANTIC_DISAGREEMENT_ERROR)
+            if str(exc) == INCOMPLETE_EXPRESSION:
+                return refuse(PRINTED_EQUATION_INCOMPLETE_EXPRESSION_ERROR)
             return refuse(PRINTED_EQUATION_VERIFIER_FAILED_ERROR)
         except Exception:
             return refuse(PRINTED_EQUATION_VERIFIER_FAILED_ERROR)

@@ -18,6 +18,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
+from xml.etree import ElementTree
 
 from latex2mathml.converter import convert as latex_to_mathml
 
@@ -44,8 +45,91 @@ _VERIFIER_PROMPT = """Independently transcribe the printed mathematics in this s
 
 VERIFIER_DECLINED = "verifier_declined"
 SEMANTIC_DISAGREEMENT = "semantic_disagreement"
+INCOMPLETE_EXPRESSION = "incomplete_expression"
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+
+_TRAILING_BINARY_OPERATORS = frozenset(
+    {
+        "=",
+        "+",
+        "-",
+        "\u2212",
+        "\u00b1",
+        "\u2213",
+        "\u00d7",
+        "\u00b7",
+        "\u22c5",
+        "\u00f7",
+        "/",
+        "<",
+        ">",
+        "\u2264",
+        "\u2265",
+        "\u2260",
+        "\u2248",
+        "\u2261",
+        "\u223c",
+        "\u2243",
+        "\u2245",
+        "\u221d",
+        "\u2192",
+        "\u2190",
+        "\u2194",
+        "\u21d2",
+        "\u21d0",
+        "\u21d4",
+        ",",
+        ";",
+        ":",
+    }
+)
+_TRAILING_PREFIX_FUNCTIONS = frozenset(
+    {
+        "sin",
+        "cos",
+        "tan",
+        "cot",
+        "sec",
+        "csc",
+        "sinh",
+        "cosh",
+        "tanh",
+        "arcsin",
+        "arccos",
+        "arctan",
+        "log",
+        "ln",
+        "exp",
+        "lim",
+        "det",
+        "max",
+        "min",
+        "sup",
+        "inf",
+        "arg",
+        "deg",
+    }
+)
+_TRAILING_BIG_OPERATORS = frozenset(
+    {
+        "\u222b",
+        "\u222c",
+        "\u222d",
+        "\u222e",
+        "\u2211",
+        "\u220f",
+        "\u22c3",
+        "\u22c2",
+        "\u22c1",
+        "\u22c0",
+    }
+)
+_OPEN_TO_CLOSE_DELIMITERS = {"(": ")", "[": "]", "{": "}"}
+_CLOSE_DELIMITERS = frozenset(_OPEN_TO_CLOSE_DELIMITERS.values())
+_SCRIPT_CONTAINER_TAGS = frozenset(
+    {"msub", "msup", "msubsup", "munder", "mover", "munderover"}
+)
 
 
 class PrintedEquationVerificationRejected(ValueError):
@@ -225,6 +309,90 @@ def _canonical_mathml(latex: str, converter: Callable[[str], str]) -> str:
     return canonicalize_mathml(converter(strip_math_delimiters(latex)))
 
 
+def _local_tag(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+
+def is_complete_mathml(mathml: str) -> bool:
+    """Reject syntactically truncated expressions in canonical MathML.
+
+    Blocks unbalanced ``()``, ``[]``, ``{}`` delimiters and trailing binary,
+    relational, prefix-function, or big-operator tokens (including scripted
+    forms such as ``\\lim_{n \\to \\infty}`` with no operand).
+    """
+    if not isinstance(mathml, str) or not mathml:
+        return False
+    try:
+        root = ElementTree.fromstring(mathml)
+    except ElementTree.ParseError:
+        return False
+
+    stack: list[str] = []
+    for element in root.iter():
+        if _local_tag(element.tag) == "mo":
+            token = (element.text or "").strip()
+            if token in _OPEN_TO_CLOSE_DELIMITERS:
+                stack.append(_OPEN_TO_CLOSE_DELIMITERS[token])
+            elif token in _CLOSE_DELIMITERS:
+                if not stack or stack[-1] != token:
+                    return False
+                stack.pop()
+    if stack:
+        return False
+
+    container = root
+    while _local_tag(container.tag) in {"math", "mrow"} and len(container) == 1:
+        child = container[0]
+        if _local_tag(child.tag) == "mrow":
+            container = child
+        else:
+            break
+    tokens = list(container)
+    if not tokens:
+        return False
+
+    last = tokens[-1]
+    while _local_tag(last.tag) == "mrow" and len(last) > 0:
+        last = last[-1]
+    last_tag = _local_tag(last.tag)
+    last_text = (last.text or "").strip()
+    if last_tag == "mo" and (
+        last_text in _TRAILING_BINARY_OPERATORS
+        or last_text in _TRAILING_BIG_OPERATORS
+        or last_text in _TRAILING_PREFIX_FUNCTIONS
+    ):
+        return False
+    if last_tag == "mi" and last_text in _TRAILING_PREFIX_FUNCTIONS:
+        return False
+    if last_tag in _SCRIPT_CONTAINER_TAGS and len(last) > 0:
+        base_text = (last[0].text or "").strip()
+        if (
+            base_text in _TRAILING_BIG_OPERATORS
+            or base_text in _TRAILING_PREFIX_FUNCTIONS
+        ):
+            return False
+    return True
+
+
+def consensus_is_cross_model(evidence: Any) -> bool:
+    """Return True only when primary and verifier are distinct (provider, model)."""
+    primary_provider = _bounded_identity(getattr(evidence, "primary_provider", None))
+    primary_model = _bounded_identity(getattr(evidence, "primary_model", None))
+    verifier_provider = _bounded_identity(getattr(evidence, "verifier_provider", None))
+    verifier_model = _bounded_identity(getattr(evidence, "verifier_model", None))
+    if (
+        primary_provider is None
+        or primary_model is None
+        or verifier_provider is None
+        or verifier_model is None
+    ):
+        return False
+    return (primary_provider.casefold(), primary_model.casefold()) != (
+        verifier_provider.casefold(),
+        verifier_model.casefold(),
+    )
+
+
 def printed_equation_agreement(
     primary: Any,
     second: PrintedEquationSecondReading,
@@ -271,6 +439,8 @@ def printed_equation_agreement(
         raise PrintedEquationVerificationRejected(SEMANTIC_DISAGREEMENT) from None
     if primary_mathml != second_mathml:
         raise PrintedEquationVerificationRejected(SEMANTIC_DISAGREEMENT)
+    if not is_complete_mathml(primary_mathml):
+        raise PrintedEquationVerificationRejected(INCOMPLETE_EXPRESSION)
     mathml_sha256 = hashlib.sha256(primary_mathml.encode("utf-8")).hexdigest()
     return PrintedEquationConsensusEvidence(
         passed=True,
@@ -297,6 +467,7 @@ def printed_equation_agreement(
 
 
 __all__ = [
+    "INCOMPLETE_EXPRESSION",
     "PRINTED_VERIFIER_POLICY_SHA256",
     "PRINTED_VERIFIER_POLICY_VERSION",
     "PRINTED_VERIFIER_PROMPT_SHA256",
@@ -306,6 +477,8 @@ __all__ = [
     "PrintedEquationVerificationRejected",
     "SEMANTIC_DISAGREEMENT",
     "VERIFIER_DECLINED",
+    "consensus_is_cross_model",
+    "is_complete_mathml",
     "primary_reading_is_complete",
     "printed_equation_agreement",
     "strip_math_delimiters",

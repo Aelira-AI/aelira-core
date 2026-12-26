@@ -647,7 +647,7 @@ case "$1" in
         if [ "$FAIL_AT" = source_identity ]; then echo {self.PRIVATE_MARKER} >&2; exit 37; fi
         for last do :; done
         case "$last" in
-          *pdf_remediator.py) echo '21922f23f412440b31c0d401bbd3af1bbd7e304d5df9fa630ab5a380dc6bb2b1  file' ;;
+          *pdf_remediator.py) echo '97500b81e58fbae39ef71b3bf6281cdbab2f0093561f46bae815a3697bd9facc  file' ;;
           *handwritten_math_suitability.py) echo '310e239e7837e12e22a3ee14a831f38cf163360959675f7ae0ad149c4a5ddf50  file' ;;
           *) exit 37 ;;
         esac ;;
