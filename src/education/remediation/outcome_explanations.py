@@ -149,6 +149,11 @@ EXPLANATIONS = {
         "Check the equation against the image, then add its Formula tag and alt text manually, and rescan.",
         "not_applied",
     ),
+    "printed_equation_incomplete_expression": (
+        "The recognized expression appears truncated or syntactically incomplete, so it was not applied.",
+        "Check the equation crop against the source document, then add its Formula tag and alt text manually, and rescan.",
+        "not_applied",
+    ),
     "image_equation_alt_text_ambiguous": (
         "The equation was read, but its notation cannot be turned into reliable plain-language alternative text automatically, so it was not applied.",
         "Write the equation's alternative text yourself and add its Formula tag, or rewrite the equation with braced fractions, roots and exponents in the source document, then rescan.",
@@ -360,6 +365,7 @@ _MANUAL_REASON_CODES = {
     "printed_equation_verifier_failed": "printed_equation_verifier_failed",
     "printed_equation_verifier_declined": "printed_equation_verifier_declined",
     "printed_equation_semantic_disagreement": "printed_equation_semantic_disagreement",
+    "printed_equation_incomplete_expression": "printed_equation_incomplete_expression",
     "image_equation_alt_text_ambiguous": "image_equation_alt_text_ambiguous",
 }
 _MANUAL_REASON_CODES.update(

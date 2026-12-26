@@ -58,7 +58,7 @@ stage=source_identity
 consumer_hashes="$output/consumer-source-sha256.tsv"
 : > "$consumer_hashes"
 for pair in \
-  'src/education/remediation/pdf_remediator.py:21922f23f412440b31c0d401bbd3af1bbd7e304d5df9fa630ab5a380dc6bb2b1' \
+  'src/education/remediation/pdf_remediator.py:97500b81e58fbae39ef71b3bf6281cdbab2f0093561f46bae815a3697bd9facc' \
   'src/education/handwritten_math_suitability.py:310e239e7837e12e22a3ee14a831f38cf163360959675f7ae0ad149c4a5ddf50'; do
   path=${pair%%:*}
   expected=${pair##*:}

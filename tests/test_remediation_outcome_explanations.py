@@ -147,6 +147,10 @@ EQUATION_REASONS = {
         "Two independent readings of the equation did not agree",
         "not_applied",
     ),
+    "printed_equation_incomplete_expression": (
+        "appears truncated or syntactically incomplete",
+        "not_applied",
+    ),
     "image_equation_alt_text_ambiguous": (
         "its notation cannot be turned into reliable plain-language alternative text",
         "not_applied",

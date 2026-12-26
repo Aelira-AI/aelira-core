@@ -111,6 +111,7 @@ PRINTED_EQUATION_VERIFIER_FAILED_ERROR = "printed_equation_verifier_failed"
 PRINTED_EQUATION_VERIFIER_DECLINED_ERROR = "printed_equation_verifier_declined"
 PRINTED_EQUATION_SEMANTIC_DISAGREEMENT_ERROR = "printed_equation_semantic_disagreement"
 PRINTED_EQUATION_INCOMPLETE_EXPRESSION_ERROR = "printed_equation_incomplete_expression"
+_EQUATION_TOO_LARGE_ERROR = "equation_too_large_for_verification"
 
 
 @dataclass(frozen=True)
@@ -835,7 +836,7 @@ class MathFixer:
             if str(exc) == RENDERER_DIMENSION_LIMIT:
                 return MathFixResult(
                     success=False,
-                    error="equation_too_large_for_verification",
+                    error=_EQUATION_TOO_LARGE_ERROR,
                     page_number=page_number,
                 )
             visual_failed = True
