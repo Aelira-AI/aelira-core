@@ -767,6 +767,7 @@ class RemediationConfig(BaseModel):
 
     # Category-specific settings
     fix_alt_text: bool = True
+    allow_cross_model_consensus: bool = False
     fix_headings: bool = True
     fix_contrast: bool = True
     fix_tables: bool = True
