@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Exposed opt-in operator environment variables (`AELIRA_ALLOW_CROSS_MODEL_CONSENSUS`, `AELIRA_EQUATION_VERIFIER_PROVIDER`, `AELIRA_EQUATION_VERIFIER_MODEL`, `AELIRA_EQUATION_VERIFIER_BASE_URL`, `AELIRA_EQUATION_VERIFIER_API_KEY`) via a disposable, purpose-bound `SecondaryEquationVerifierClient` wired into PDF remediation jobs when image alt-text is authorized ([#1192](https://github.com/Aelira-AI/aelira-core/issues/1192)).
 - Printed-equation verification now supports opt-in cross-model blind consensus (`secondary_alt_text_client` + `allow_cross_model_consensus=True` on `MathFixer` and `PDFRemediator`) with a deterministic MathML completeness guard (`is_complete_mathml` blocking unbalanced delimiters and trailing operators/prefix functions) and fail-closed distinct-model enforcement in both `MathFixer` and `PrintedEquationContract`/`scan_fix_service`, while preserving single-model visual round-trip verification as the default ([#1180](https://github.com/Aelira-AI/aelira-core/issues/1180)).
 
 ### Fixed

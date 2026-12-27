@@ -397,6 +397,18 @@ def _build_remediator(request: dict[str, Any], source: Path, work_dir: Path):
             "font_recovery_manifest": recovery.font_manifest,
             "semantic_recovery_manifest": recovery.semantic_manifest,
         }
+    if (
+        scan_type == "PDF" or (scan_type == "LATEX" and source.suffix.lower() == ".pdf")
+    ) and alt_text_client is not None:
+        from src.ai.equation_verifier_client import (
+            build_secondary_equation_verifier_client,
+        )
+
+        secondary_verifier = build_secondary_equation_verifier_client()
+        if secondary_verifier is not None:
+            config.allow_cross_model_consensus = True
+            recovery_kwargs["secondary_alt_text_client"] = secondary_verifier
+            recovery_kwargs["allow_cross_model_consensus"] = True
     remediator = cls(
         file_path=str(source),
         issues=issues,
