@@ -295,3 +295,45 @@ def test_ci_workflow_wiring_and_aggregator_skip_guards() -> None:
     for status in ("failure", "cancelled"):
         broken = {**all_success, "docker": status}
         assert run_ci_complete_jq(jq_filter, broken).returncode != 0
+
+
+def test_pr_only_buildkit_cache_and_quickstart_reuse_never_widen_to_main() -> None:
+    workflow = load_ci()
+    jobs = workflow["jobs"]
+
+    for job_name in ("docker", "quickstart"):
+        steps = jobs[job_name]["steps"]
+        gha_steps = [step for step in steps if "type=gha" in str(step.get("run", ""))]
+        assert gha_steps, f"{job_name} must configure PR-only BuildKit GHA cache"
+        for step in gha_steps:
+            assert (
+                step.get("if") == "${{ github.event_name == 'pull_request' }}"
+            ), f"GHA cache step {step.get('name')!r} must be strictly PR-only"
+
+    docker_steps = jobs["docker"]["steps"]
+    repro_steps = [
+        step
+        for step in docker_steps
+        if "verify_reproducible_image.sh" in str(step.get("run", ""))
+    ]
+    assert len(repro_steps) == 2
+    for step in repro_steps:
+        assert step.get("if") == "${{ github.event_name != 'pull_request' }}"
+
+    qs_steps = jobs["quickstart"]["steps"]
+    reused = [
+        step
+        for step in qs_steps
+        if "quickstart-ci-image.compose.yml" in str(step.get("run", ""))
+    ]
+    fresh = [
+        step
+        for step in qs_steps
+        if "build-inputs.compose.yml" in str(step.get("run", ""))
+    ]
+    assert len(reused) == 1
+    assert reused[0].get("if") == "${{ github.event_name == 'pull_request' }}"
+    assert "--no-build" in str(reused[0].get("run", ""))
+    assert len(fresh) == 1
+    assert fresh[0].get("if") == "${{ github.event_name != 'pull_request' }}"
+    assert "--build" in str(fresh[0].get("run", ""))

@@ -1,0 +1,7 @@
+# CI only (pull_request): reuse the single BuildKit-cached Dockerfile.dev image
+# for both api and worker instead of building Dockerfile.dev twice per runner.
+services:
+  api:
+    image: aelira-quickstart-ci:local
+  worker:
+    image: aelira-quickstart-ci:local
