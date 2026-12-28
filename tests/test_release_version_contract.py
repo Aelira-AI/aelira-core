@@ -123,11 +123,15 @@ def test_changelog_dates_v0_16_0_and_preserves_history():
         "docs/releases/v0.16.0.md",
         "### Added",
         "### Fixed",
+        "### Dependencies",
         "### Security",
         "[#1180]",
         "[#1192]",
         "[#708]",
         "[#648]",
+        "[#1128]",
+        "[#1131]",
+        "[#1137]",
         "[#1171]",
         "[#1142]",
         "[#1164]",
@@ -138,6 +142,7 @@ def test_changelog_dates_v0_16_0_and_preserves_history():
     assert set(re.findall(r"^### (.+)$", current_notes, re.MULTILINE)) == {
         "Added",
         "Fixed",
+        "Dependencies",
         "Security",
     }
     v0150_notes = changelog[v0150:v0140]
