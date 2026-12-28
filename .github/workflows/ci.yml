@@ -1792,17 +1792,36 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
+            arch: amd64
             runner: ubuntu-24.04
           - platform: linux/arm64
+            arch: arm64
             runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Docker Buildx
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Restore and fill the pinned build inputs
+        id: build-inputs
         uses: ./.github/actions/build-inputs
         with:
           prefetch: "true"
           save: "true"
+      - name: Build cached quickstart image (pull request)
+        if: ${{ github.event_name == 'pull_request' }}
+        run: >-
+          docker buildx build --load --tag aelira-quickstart-ci:local --file Dockerfile.dev
+          --build-context "build-inputs=${{ steps.build-inputs.outputs.directory }}"
+          --cache-from type=gha,scope=quickstart-${{ matrix.arch }}
+          --cache-to type=gha,mode=max,scope=quickstart-${{ matrix.arch }} .
+      - name: Start documented quickstart with reused image (pull request)
+        if: ${{ github.event_name == 'pull_request' }}
+        run: >-
+          docker compose -f docker-compose.quickstart.yml -f .github/quickstart-ci-image.compose.yml
+          up -d --no-build --wait --wait-timeout 180
       - name: Build and start the documented quickstart
+        if: ${{ github.event_name != 'pull_request' }}
         # A fresh runner exercises Dockerfile.dev and its non-root Pa11y gate.
         # --wait also requires both the API and durable worker to be healthy.
         # The CI-only override passes the pinned build-inputs cache to both builds.
@@ -1991,13 +2010,21 @@ jobs:
           prefetch: "true"
           save: "true"
       - name: Build and verify reproducible API image
+        if: ${{ github.event_name != 'pull_request' }}
         env:
           AELIRA_BUILD_INPUTS_CONTEXT: ${{ steps.build-inputs.outputs.directory }}
           AELIRA_RETAIN_ARCHIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.retain_native_images && format('{0}/candidate-native/api.oci.tar', runner.temp) || '' }}
           AELIRA_RETAIN_IMAGE_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.retain_native_images && 'aelira-worker-isolation:test' || '' }}
         run: scripts/verify_reproducible_image.sh . Dockerfile ${{ matrix.platform }}
+      - name: Build cached API image for runtime checks (pull request)
+        if: ${{ github.event_name == 'pull_request' }}
+        run: >-
+          docker buildx build --load --tag aelira-worker-isolation:test --file Dockerfile
+          --build-context "build-inputs=${{ steps.build-inputs.outputs.directory }}"
+          --cache-from type=gha,scope=docker-api-${{ matrix.arch }}
+          --cache-to type=gha,mode=max,scope=docker-api-${{ matrix.arch }} .
       - name: Load API image for runtime checks
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.retain_native_images) }}
+        if: ${{ github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.retain_native_images) }}
         run: >-
           docker buildx build --load --tag aelira-worker-isolation:test --file Dockerfile
           --build-context "build-inputs=${{ steps.build-inputs.outputs.directory }}" .
@@ -2310,10 +2337,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Build and verify reproducible dashboard image
+        if: ${{ github.event_name != 'pull_request' }}
         env:
           AELIRA_RETAIN_ARCHIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.retain_native_images && format('{0}/candidate-native/dashboard.oci.tar', runner.temp) || '' }}
           AELIRA_RETAIN_IMAGE_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.retain_native_images && 'aelira-dashboard-candidate:test' || '' }}
         run: scripts/verify_reproducible_image.sh dashboard dashboard/Dockerfile ${{ matrix.platform }}
+      - name: Build cached dashboard image (pull request)
+        if: ${{ github.event_name == 'pull_request' }}
+        run: >-
+          docker buildx build --platform ${{ matrix.platform }} --file dashboard/Dockerfile
+          --cache-from type=gha,scope=docker-dashboard-${{ matrix.arch }}
+          --cache-to type=gha,mode=max,scope=docker-dashboard-${{ matrix.arch }} dashboard
       - name: Import and start both retained native candidates
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.retain_native_images }}
         shell: bash
