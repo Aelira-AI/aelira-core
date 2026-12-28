@@ -1,4 +1,4 @@
-"""Release metadata and operator notices must agree for v0.15.0."""
+"""Release metadata and operator notices must agree for v0.16.0."""
 
 import ast
 import hashlib
@@ -8,10 +8,11 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
-VERSION = "0.15.0"
-RELEASE_HEADING = "## [0.15.0] - 2026-12-09"
-RELEASE_BODY = ROOT / "docs/releases/v0.15.0.md"
-PREVIOUS_HEADING = "## [0.14.0] - 2026-11-15"
+VERSION = "0.16.0"
+RELEASE_HEADING = "## [0.16.0] - 2026-12-28"
+RELEASE_BODY = ROOT / "docs/releases/v0.16.0.md"
+PREVIOUS_HEADING = "## [0.15.0] - 2026-12-09"
+V0140_HEADING = "## [0.14.0] - 2026-11-15"
 V0130_HEADING = "## [0.13.0] - 2026-11-05"
 V0122_HEADING = "## [0.12.2] - 2026-10-30"
 V0121_HEADING = "## [0.12.1] - 2026-10-29"
@@ -23,7 +24,7 @@ V0913_HEADING = "## [0.9.13] - 2026-10-20"
 V0912_HEADING = "## [0.9.12] - 2026-10-15"
 
 
-def test_authoritative_release_versions_are_0_15_0():
+def test_authoritative_release_versions_are_0_16_0():
     readme = (ROOT / "README.md").read_text()
     settings = (ROOT / "src/config/settings.py").read_text()
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
@@ -61,8 +62,8 @@ def test_long_form_cli_docs_match_the_release_version():
 def test_security_policy_supports_only_current_patch():
     security = (ROOT / "SECURITY.md").read_text()
 
-    assert re.search(r"\|\s*0\.15\.0\s*\|\s*:white_check_mark:\s*\|", security)
-    assert re.search(r"\|\s*<=\s*0\.14\.0\s*\|\s*:x:\s*\|", security)
+    assert re.search(r"\|\s*0\.16\.0\s*\|\s*:white_check_mark:\s*\|", security)
+    assert re.search(r"\|\s*<=\s*0\.15\.0\s*\|\s*:x:\s*\|", security)
     assert "current 0.9.x line" not in security
 
 
@@ -73,7 +74,7 @@ def _release_notes(document: str, next_heading: str | None = None) -> str:
     return document[start : document.index(next_heading, start)]
 
 
-def test_changelog_dates_v0_15_0_and_preserves_history():
+def test_changelog_dates_v0_16_0_and_preserves_history():
     changelog = (ROOT / "CHANGELOG.md").read_text()
     headings = re.findall(r"^## (.+)$", changelog, re.MULTILINE)
     assert headings[:2] == ["[Unreleased]", RELEASE_HEADING.removeprefix("## ")]
@@ -87,7 +88,8 @@ def test_changelog_dates_v0_15_0_and_preserves_history():
     pending = changelog[unreleased + len("## [Unreleased]") : release].strip()
     # Unreleased is empty or holds only Keep a Changelog subsections.
     assert pending == "" or pending.startswith("### ")
-    v0140 = changelog.index(PREVIOUS_HEADING)
+    v0150 = changelog.index(PREVIOUS_HEADING)
+    v0140 = changelog.index(V0140_HEADING)
     v0130 = changelog.index(V0130_HEADING)
     v0122 = changelog.index(V0122_HEADING)
     v0121 = changelog.index(V0121_HEADING)
@@ -102,6 +104,7 @@ def test_changelog_dates_v0_15_0_and_preserves_history():
     assert (
         unreleased
         < release
+        < v0150
         < v0140
         < v0130
         < v0122
@@ -116,6 +119,28 @@ def test_changelog_dates_v0_15_0_and_preserves_history():
         < historical
     )
     current_notes = _release_notes(changelog, PREVIOUS_HEADING)
+    for phrase in (
+        "docs/releases/v0.16.0.md",
+        "### Added",
+        "### Fixed",
+        "### Security",
+        "[#1180]",
+        "[#1192]",
+        "[#708]",
+        "[#648]",
+        "[#1171]",
+        "[#1142]",
+        "[#1164]",
+        "[#1134]",
+        "[#1187]",
+    ):
+        assert phrase in current_notes
+    assert set(re.findall(r"^### (.+)$", current_notes, re.MULTILINE)) == {
+        "Added",
+        "Fixed",
+        "Security",
+    }
+    v0150_notes = changelog[v0150:v0140]
     for phrase in (
         "docs/releases/v0.15.0.md",
         "### Changed",
@@ -154,10 +179,10 @@ def test_changelog_dates_v0_15_0_and_preserves_history():
         "[#786]",
         "[#755]",
     ):
-        assert phrase in current_notes
+        assert phrase in v0150_notes
     # A minor section lists its behaviour changes under Changed; dependency
     # pull requests land in Dependencies, written by scripts/dependency_changelog.ts.
-    assert set(re.findall(r"^### (.+)$", current_notes, re.MULTILINE)) == {
+    assert set(re.findall(r"^### (.+)$", v0150_notes, re.MULTILINE)) == {
         "Changed",
         "Fixed",
         "Security",
@@ -376,6 +401,13 @@ def test_historical_v0_14_0_release_body_is_unchanged():
     )
 
 
+def test_historical_v0_15_0_release_body_is_unchanged():
+    body = (ROOT / "docs/releases/v0.15.0.md").read_bytes()
+    assert hashlib.sha256(body).hexdigest() == (
+        "7426b9433172a7ba087b55681476b93f4547655b24603063f2b29c1bb575b926"
+    )
+
+
 def test_checked_in_github_release_body_has_operator_notice_and_evidence():
     body = RELEASE_BODY.read_text()
 
@@ -388,8 +420,8 @@ def test_checked_in_github_release_body_has_operator_notice_and_evidence():
     assert "Uploads behave differently in this release" not in body
     assert "Check the workflow result and published artifacts before upgrading" in body
     for phrase in (
+        "## Added",
         "## Fixes",
-        "## Changes",
         "## Security",
         "It is a minor release under",
         "pause new intake",
@@ -420,60 +452,25 @@ def test_checked_in_github_release_body_has_operator_notice_and_evidence():
         "[#375]",
         "[#377]",
         "[#583]",
-        "Pa11y 10",
-        "chromium-bidi",
-        "zod",
-        "2023-54404",
-        "[#786]",
-        "[#1116]",
-        "[#933]",
-        "[#958]",
-        "[#1053]",
-        "[#1074]",
-        "[#1076]",
-        "[#1077]",
-        "[#1087]",
-        "[#1088]",
-        "1.45.3",
-        "[#1113]",
-        "Fernet",
-        "SESSION_REPLAY_ENCRYPTION_KEY",
-        "libexpat1",
-        "CVE-2026-137992",
-        "[#1079]",
-        "krb5",
-        "CVE-2026-140360",
-        "[#1125]",
-        "CVE-2026-34990",
-        "CVE-2026-140373",
+        "[#648]",
+        "[#708]",
+        "[#755]",
         "[#1078]",
         "[#1080]",
-        "JSON::XS",
-        "[#1104]",
+        "[#1134]",
+        "[#1142]",
+        "[#1164]",
+        "[#1171]",
+        "[#1180]",
+        "[#1187]",
+        "[#1192]",
         "CVE-2026-112036",
-        "[#1114]",
-        "[#755]",
-        "CVE-2026-107494",
-        "CVE-2026-129892",
-        "[#1060]",
-        "dompurify",
-        "[#1082]",
-        "cross-spawn",
-        "[#1091]",
-        "[#1083]",
-        "[#1051]",
+        "CVE-2026-143945",
+        "CVE-2026-144776",
+        "CVE-2026-137201",
+        "AELIRA_ALLOW_CROSS_MODEL_CONSENSUS",
         "20261031_totp_mfa",
         "## Known limits and open security items",
-        "CVE-2026-116149",
-        "[#750]",
-        "[#724]",
-        "[#692]",
-        "[#698]",
-        "[#709]",
-        "[#716]",
-        "[#719]",
-        "[#800]",
-        "[#824]",
         "`setuptools` 70.3.0",
         "Chrome for Testing",
     ):

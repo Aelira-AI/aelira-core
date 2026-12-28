@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-28
+
+See the [release notes](docs/releases/v0.16.0.md) for operator actions and verification limits.
+
 ### Added
 - Completed CI trim Slices 3 and 4: pull-request runs now build `Dockerfile.dev` once and reuse that image across Quickstart `api` and `worker` via `.github/quickstart-ci-image.compose.yml`, and use PR-only BuildKit GitHub Actions layer caching (`type=gha`) for compiled native wheels in `docker` and `quickstart` while keeping `main`, weekly schedule, and release builds fresh, uncached, and double-built for reproducibility ([#708](https://github.com/Aelira-AI/aelira-core/issues/708)).
 - Exposed opt-in operator environment variables (`AELIRA_ALLOW_CROSS_MODEL_CONSENSUS`, `AELIRA_EQUATION_VERIFIER_PROVIDER`, `AELIRA_EQUATION_VERIFIER_MODEL`, `AELIRA_EQUATION_VERIFIER_BASE_URL`, `AELIRA_EQUATION_VERIFIER_API_KEY`) via a disposable, purpose-bound `SecondaryEquationVerifierClient` wired into PDF remediation jobs when image alt-text is authorized ([#1192](https://github.com/Aelira-AI/aelira-core/issues/1192)).

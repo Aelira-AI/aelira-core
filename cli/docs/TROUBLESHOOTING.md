@@ -1,6 +1,6 @@
 # Aelira CLI troubleshooting
 
-**Version:** v0.15.0 · **CLI Version:** v0.15.0
+**Version:** v0.16.0 · **CLI Version:** v0.16.0
 
 Check the installed command's help before adding flags: `aelira scan pdf --help`, for example. See the [command reference](COMMANDS.md) and [tested example syntax](EXAMPLES.md).
 
