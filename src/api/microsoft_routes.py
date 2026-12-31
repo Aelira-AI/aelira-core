@@ -20,7 +20,6 @@ import uuid
 import re
 from functools import wraps
 from pathlib import Path
-from urllib.parse import quote
 import httpx
 from sqlalchemy.exc import SQLAlchemyError
 from ..integrations.cloud_base import (
@@ -49,6 +48,7 @@ from ..integrations.microsoft_365.onedrive import (
     OneDriveIntegration,
     graph_drive_path,
     graph_id,
+    graph_search_term,
     hash_client_state,
     new_client_state,
     require_graph_link,
@@ -342,13 +342,36 @@ def microsoft_errors(handler):
     return guarded
 
 
+def _validate_graph_endpoint(base_url: str, endpoint: str) -> str:
+    """Ensure a Graph relative endpoint stays on GRAPH_API_BASE without control chars."""
+    if (
+        not isinstance(endpoint, str)
+        or not endpoint.startswith("/")
+        or endpoint.startswith("//")
+        or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in endpoint)
+    ):
+        raise GraphPathRejected("invalid_graph_endpoint")
+    full_url = f"{base_url}{endpoint}"
+    parsed_base = httpx.URL(base_url)
+    parsed_full = httpx.URL(full_url)
+    if (
+        parsed_full.scheme != parsed_base.scheme
+        or parsed_full.host != parsed_base.host
+        or parsed_full.port != parsed_base.port
+        or not parsed_full.path.startswith(f"{parsed_base.path.rstrip('/')}/")
+    ):
+        raise GraphPathRejected("invalid_graph_endpoint")
+    return full_url
+
+
 async def microsoft_graph_get(api_key, db, endpoint):
     """Use the existing async Graph transport and always release its storage."""
     credential = await get_microsoft_credential(api_key, db)
     integration = await get_microsoft_integration(credential)
     try:
+        target_url = _validate_graph_endpoint(integration.GRAPH_API_BASE, endpoint)
         client = await integration._get_client()
-        response = await client.get(f"{integration.GRAPH_API_BASE}{endpoint}")
+        response = await client.get(target_url)
         response.raise_for_status()
         return response.json()
     finally:
@@ -1360,9 +1383,7 @@ async def search_sharepoint(
     api_key: APIKey = Depends(get_current_api_key),
     db: Session = Depends(get_db_dependency),
 ):
-    # OData doubles a quote inside the literal; everything else is encoded so
-    # "?", "#" or "/" stay part of the search text.
-    term = quote(query.replace("'", "''"), safe="'")
+    term = graph_search_term(query)
     data = await microsoft_graph_get(api_key, db, f"/me/drive/search(q='{term}')")
     return {"results": data.get("value", []), "query": query}
 

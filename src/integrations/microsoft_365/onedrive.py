@@ -130,6 +130,25 @@ def graph_name(name: str) -> str:
     return _graph_segment(name)
 
 
+def graph_search_term(query: str, *, max_length: int = 255) -> str:
+    """Validate and OData-encode a search term for ``search(q='...')``.
+
+    Rejects blank queries, oversized inputs, control characters, and lone
+    surrogates. Doubles single quotes per OData string-literal rules and
+    percent-encodes all reserved URL/OData delimiters (``?``, ``#``, ``/``,
+    ``)``, ``(``, ``%``, ``&``, ``=``) so the value cannot escape the literal
+    or alter the Graph request path.
+    """
+    if (
+        not isinstance(query, str)
+        or not query.strip()
+        or len(query) > max_length
+        or any(unicodedata.category(ch) in ("Cc", "Cs") for ch in query)
+    ):
+        raise GraphPathRejected("invalid_graph_search_query")
+    return quote(query.replace("'", "''"), safe="'")
+
+
 def new_client_state() -> str:
     """A random clientState secret for one Graph subscription (Graph allows 128)."""
     return secrets.token_urlsafe(32)

@@ -468,6 +468,31 @@ class BatchAnalysisRequest(BaseModel):
 
 
 # Helper function for image-alt violations
+# Maximum decompressed bytes accepted when fetching a remote image for alt-text
+# generation (matches the 10 MiB bound in the PDF remediation pipeline).
+MAX_REMOTE_IMAGE_BYTES = 10 * 1024 * 1024
+_REMOTE_IMAGE_CHUNK_BYTES = 65_536
+
+
+def _is_supported_image_header(header: bytes) -> bool:
+    """Return True if *header* starts with a recognized raster image signature."""
+    if len(header) < 4:
+        return False
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return True
+    if header.startswith(b"\xff\xd8\xff"):
+        return True
+    if header.startswith((b"GIF87a", b"GIF89a")):
+        return True
+    if len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP":
+        return True
+    if header.startswith((b"BM", b"II*\x00", b"MM\x00*")):
+        return True
+    if len(header) >= 12 and header[4:8] == b"ftyp":
+        return True
+    return False
+
+
 async def generate_image_alt_text(
     html_snippet: str,
     base_url: Optional[str] = None,
@@ -519,34 +544,92 @@ async def generate_image_alt_text(
         # Keep the original hostname for the Host header and TLS verification.
         from ..utils.public_http import PublicOnlyAsyncHTTPTransport
 
-        async with httpx.AsyncClient(
-            transport=PublicOnlyAsyncHTTPTransport(),
-            timeout=10.0,
-            trust_env=False,
-            follow_redirects=False,
-        ) as client:
-            response = await client.get(image_url, follow_redirects=False)
-            if response.status_code != 200:
-                return None
-
-            # Save to temp file
-            image_bytes = response.content
-            suffix = ".jpg"  # Default
-            if "content-type" in response.headers:
-                content_type = response.headers["content-type"]
-                if "png" in content_type:
-                    suffix = ".png"
-                elif "gif" in content_type:
-                    suffix = ".gif"
-                elif "webp" in content_type:
-                    suffix = ".webp"
-
-            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-                tmp.write(image_bytes)
-                tmp_path = tmp.name
-
-        # Use vision AI to generate alt text
+        tmp_path: Optional[str] = None
         try:
+            async with httpx.AsyncClient(
+                transport=PublicOnlyAsyncHTTPTransport(),
+                timeout=10.0,
+                trust_env=False,
+                follow_redirects=False,
+            ) as client:
+                async with client.stream(
+                    "GET", image_url, follow_redirects=False
+                ) as response:
+                    if response.status_code != 200:
+                        return None
+
+                    raw_content_length = response.headers.get("content-length")
+                    if raw_content_length is not None:
+                        try:
+                            declared_length = int(raw_content_length.strip())
+                        except ValueError:
+                            return None
+                        if (
+                            declared_length <= 0
+                            or declared_length > MAX_REMOTE_IMAGE_BYTES
+                        ):
+                            logger.warning(
+                                "[generate_image_alt_text] Refused image by Content-Length (%d bytes)",
+                                declared_length,
+                            )
+                            return None
+
+                    suffix = ".jpg"  # Default
+                    if "content-type" in response.headers:
+                        content_type = response.headers["content-type"].lower()
+                        if "png" in content_type:
+                            suffix = ".png"
+                        elif "gif" in content_type:
+                            suffix = ".gif"
+                        elif "webp" in content_type:
+                            suffix = ".webp"
+
+                    total_bytes = 0
+                    header_buf = bytearray()
+                    tmp_file = None
+                    try:
+                        async for chunk in response.aiter_bytes(
+                            chunk_size=_REMOTE_IMAGE_CHUNK_BYTES
+                        ):
+                            if not chunk:
+                                continue
+                            total_bytes += len(chunk)
+                            if total_bytes > MAX_REMOTE_IMAGE_BYTES:
+                                logger.warning(
+                                    "[generate_image_alt_text] Refused oversized streamed image (>%d bytes)",
+                                    MAX_REMOTE_IMAGE_BYTES,
+                                )
+                                return None
+
+                            if len(header_buf) < 16:
+                                needed = 16 - len(header_buf)
+                                header_buf.extend(chunk[:needed])
+                                if len(
+                                    header_buf
+                                ) >= 12 and not _is_supported_image_header(
+                                    bytes(header_buf)
+                                ):
+                                    logger.warning(
+                                        "[generate_image_alt_text] Refused non-image response payload"
+                                    )
+                                    return None
+
+                            if tmp_file is None:
+                                tmp_file = tempfile.NamedTemporaryFile(
+                                    delete=False, suffix=suffix
+                                )
+                                tmp_path = tmp_file.name
+                            tmp_file.write(chunk)
+                    finally:
+                        if tmp_file is not None:
+                            tmp_file.close()
+
+                    if total_bytes == 0 or not _is_supported_image_header(
+                        bytes(header_buf)
+                    ):
+                        return None
+
+            # Use vision AI to generate alt text
             from ..education.image_alt_text import ImageAltTextGenerator
 
             generator = ImageAltTextGenerator(lms_client=provider_runtime)
@@ -560,10 +643,11 @@ async def generate_image_alt_text(
                 return result
         finally:
             # Clean up temp file
-            try:
-                os.unlink(tmp_path)
-            except Exception:
-                pass
+            if tmp_path:
+                try:
+                    os.unlink(tmp_path)
+                except Exception:
+                    pass
 
         return None
 
