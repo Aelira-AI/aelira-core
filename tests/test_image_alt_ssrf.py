@@ -42,6 +42,10 @@ class _RecordingClient:
         _RecordingClient.get_called = True
         raise AssertionError(f"SSRF guard failed: download attempted for {url}")
 
+    def stream(self, method, url, *args, **kwargs):
+        _RecordingClient.get_called = True
+        raise AssertionError(f"SSRF guard failed: stream attempted for {url}")
+
 
 @pytest.fixture
 def no_network(monkeypatch):
